@@ -82,3 +82,47 @@ export const CloudIcon = (p: IconProps) => (
     <path d="M7.5 18.5h9.25a4.25 4.25 0 0 0 .6-8.46A5.5 5.5 0 0 0 6.7 11.1a3.75 3.75 0 0 0 .8 7.4z" />
   </Icon>
 )
+
+export const ZoomInIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.4-4.4M11 8.5v5M8.5 11h5" />
+  </Icon>
+)
+
+export const ZoomOutIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.4-4.4M8.5 11h5" />
+  </Icon>
+)
+
+export const FitIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" />
+    <rect x="8.5" y="8.5" width="7" height="7" rx="1.5" />
+  </Icon>
+)
+
+export const CenterIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="7" />
+    <circle cx="12" cy="12" r="1.5" />
+    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+  </Icon>
+)
+
+export const ImagePlusIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20 12.5V17a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h5.5" />
+    <circle cx="9" cy="9.5" r="1.5" />
+    <path d="m4.5 17.5 4.5-4 3 2.5 3-2.5 4.5 3.5M18 3v6M15 6h6" />
+  </Icon>
+)
+
+export const AlertIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M12 7.5v5.5M12 16.5h.01" />
+  </Icon>
+)

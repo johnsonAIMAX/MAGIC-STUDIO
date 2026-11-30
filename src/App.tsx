@@ -4,6 +4,7 @@ import { FEATURES } from './features'
 import { BrandPreview } from './pages/BrandPreview'
 import { HomePage } from './pages/HomePage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { StudioPage } from './pages/StudioPage'
 import { useRoute, type RoutePath } from './router'
 import { useTheme } from './theme'
 import './App.css'
@@ -50,7 +51,7 @@ function App() {
       <AppHeader route={route} theme={theme} onToggleTheme={toggleTheme} />
       <main ref={mainRef} tabIndex={-1} className="app__main">
         {route === '/' && <HomePage />}
-        {route === '/studio' && <PlaceholderPage feature={FEATURES.studio} />}
+        {route === '/studio' && <StudioPage />}
         {route === '/calendar' && <PlaceholderPage feature={FEATURES.calendar} />}
         {route === '/library' && <PlaceholderPage feature={FEATURES.library} />}
         {route === '/brand' && <BrandPreview theme={theme} />}
