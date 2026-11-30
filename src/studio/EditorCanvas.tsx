@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   CenterIcon,
   CheckIcon,
@@ -16,6 +17,8 @@ import {
   LockIcon,
   RestoreIcon,
   UnlockIcon,
+  RedoIcon,
+  UndoIcon,
   ZoomInIcon,
   ZoomOutIcon,
 } from '../components/icons'
@@ -24,7 +27,9 @@ import { CROP_RATIOS, fullRect, isFullRect, rectForRatio, roundRect, type CropRa
 import { CropOverlay } from './CropOverlay'
 import { GuideToggles, GuidesOverlay } from './Guides'
 import { NO_GUIDES, type GuideKey, type GuideState } from './guideSettings'
+import { useHistory, type History, type SetOptions } from './history'
 import { formatBytes, type LoadedImage } from './imageFile'
+import { FITTED, type HAlign, type ProjectState, type VAlign, type View } from './project'
 
 /*
  * Editing canvas.
@@ -38,20 +43,19 @@ import { formatBytes, type LoadedImage } from './imageFile'
  * Mouse, pen and touch all go through Pointer Events; two touch points pinch-zoom.
  */
 
-/**
- * Where the image sits, stored as intentions rather than pixels:
- * - zoom: 'fit' (whole image visible), 'fill' (canvas fully covered) or a manual scale;
- * - h / v: an alignment ('left' | 'center' | 'right', 'top' | 'center' | 'bottom') or a manual offset.
- * They are resolved on every render against the current canvas and the VISIBLE (cropped) image,
- * so alignment, fit and fill follow canvas-size and crop changes automatically.
+/*
+ * The placement (View, in project.ts) is stored as intentions and resolved on every render against
+ * the current canvas and the VISIBLE (cropped) image, so alignment, fit and fill follow canvas-size and
+ * crop changes automatically.
+ *
+ * State ownership:
+ * - crop, placement and canvas size are project state, owned by the studio's history (props here);
+ * - an in-progress gesture is only previewed (liveView / liveDraft) and recorded once when it ends;
+ * - crop mode keeps its own history of frame edits; 套用 records the whole session as one project entry.
  */
-type HAlign = 'left' | 'center' | 'right'
-type VAlign = 'top' | 'center' | 'bottom'
-type View = { zoom: 'fit' | 'fill' | number; h: HAlign | number; v: VAlign | number }
+
 /** A resolved placement in canvas pixels: scale and the image centre's offset from the canvas centre. */
 type Free = { scale: number; x: number; y: number }
-
-const FITTED: View = { zoom: 'fit', h: 'center', v: 'center' }
 type Size = { w: number; h: number }
 type Dims = { width: number; height: number }
 
@@ -117,12 +121,34 @@ type Gesture = { base: Free; baseView: View; start: Point[] }
 /** Crop mode state: the frame being edited and its ratio. `locked` is the enforced ratio, or null for free. */
 type Cropping = { draft: Rect; ratioId: CropRatioId; locked: number | null }
 
+/** The part of a history the undo / redo controls need. */
+type HistoryControls = Pick<History<unknown>, 'canUndo' | 'canRedo' | 'undoCount' | 'redoCount' | 'undo' | 'redo'>
+
 type EditorCanvasProps = {
   image: LoadedImage
   canvasSize: CanvasSize
+  /** Applied crop (project state). */
+  crop: Rect | null
+  /** Image placement (project state). */
+  view: View
+  /** The studio's project history, for the undo / redo controls. */
+  history: HistoryControls
+  /** Where to render the undo / redo controls (the studio title row). */
+  historySlot: HTMLElement | null
+  /** Records a completed change to the project. */
+  onCommit: (patch: Partial<ProjectState>, options?: SetOptions) => void
   /** Canvas size control, shown first in the side panel (above the canvas on mobile). */
   sizeControl: ReactNode
   onReplace: () => void
+}
+
+/** Text fields keep the browser's own Ctrl + Z; everything else gets the studio's undo. */
+const NON_TEXT_INPUTS = new Set(['radio', 'checkbox', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'])
+function isTypingTarget(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true
+  return target instanceof HTMLInputElement && !NON_TEXT_INPUTS.has(target.type)
 }
 
 const H_ALIGN: { to: HAlign; label: string; icon: ReactNode }[] = [
@@ -149,19 +175,36 @@ function describePlacement(view: View, percent: string) {
   return `${zoom} · ${where}`
 }
 
-export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: EditorCanvasProps) {
+export function EditorCanvas({
+  image,
+  canvasSize,
+  crop,
+  view,
+  history,
+  historySlot,
+  onCommit,
+  sizeControl,
+  onReplace,
+}: EditorCanvasProps) {
   const workspaceRef = useRef<HTMLDivElement>(null)
   const cropFrameRef = useRef<HTMLDivElement>(null)
   const cropButtonRef = useRef<HTMLButtonElement>(null)
   const mobileCropButtonRef = useRef<HTMLButtonElement>(null)
   const [workspace, setWorkspace] = useState<Size>({ w: 0, h: 0 })
-  const [view, setView] = useState<View>(FITTED)
   const [dragging, setDragging] = useState(false)
+  const undoRef = useRef<HTMLButtonElement>(null)
+  const redoRef = useRef<HTMLButtonElement>(null)
 
-  // Applied crop, in original image pixels. null = the whole image. The original file is never changed.
-  const [crop, setCrop] = useState<Rect | null>(null)
-  // While crop mode is open: the frame being edited and its ratio setting. Nothing applies until 套用.
-  const [cropping, setCropping] = useState<Cropping | null>(null)
+  // Preview of an in-progress drag / pinch. Not in the history until the gesture ends.
+  const [liveView, setLiveView] = useState<View | null>(null)
+  const liveRef = useRef<View | null>(null)
+
+  // Crop mode: the frame being edited and its ratio setting, with its own history of the same kind.
+  // Nothing reaches the project until 套用, which records the whole session as one entry.
+  const cropHistory = useHistory<Cropping | null>(null)
+  const cropping = cropHistory.present
+  // Preview of an in-progress crop-frame drag or resize.
+  const [liveDraft, setLiveDraft] = useState<Rect | null>(null)
   const [guides, setGuides] = useState<GuideState>(NO_GUIDES)
   const [guidesOpen, setGuidesOpen] = useState(false) // mobile only: the guide toggles row
   const [positionOpen, setPositionOpen] = useState(false) // mobile only: the position row
@@ -172,8 +215,11 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
     [crop, image.width, image.height],
   )
 
-  // Latest view for gestures that span many events between renders.
+  // The committed placement, for handlers that run between renders (wheel bursts, gestures).
   const viewRef = useRef<View>(view)
+  useEffect(() => {
+    viewRef.current = view
+  }, [view])
   const pointers = useRef(new Map<number, Point>())
   const gesture = useRef<Gesture | null>(null)
 
@@ -181,11 +227,20 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
   const display = ready ? displayScale(workspace, canvasSize) : 1
   const keep = KEEP_VISIBLE / display
 
-  const commit = (next: View) => {
-    viewRef.current = next
-    setView(next)
+  /** Shows a placement while a gesture is in progress, without recording it. */
+  const preview = (next: View) => {
+    liveRef.current = next
+    setLiveView(next)
   }
-  const current = () => constrain(resolve(viewRef.current, canvasSize, source), canvasSize, source, keep)
+  /** Records a completed placement change: one history entry, or merged into `options.group`. */
+  const commitView = (next: View, options?: SetOptions) => {
+    liveRef.current = null
+    setLiveView(null)
+    viewRef.current = next
+    onCommit({ view: next }, options)
+  }
+  const shown = () => liveRef.current ?? viewRef.current
+  const current = () => constrain(resolve(shown(), canvasSize, source), canvasSize, source, keep)
 
   // Track the workspace size; the canvas re-scales to fit it, and fit mode re-fits the image.
   useEffect(() => {
@@ -216,13 +271,13 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
       const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))
       const base = constrain(resolve(viewRef.current, canvasSize, source), canvasSize, source, keep)
       const z = zoomAbout(base, factor, px, py, canvasSize, source, keep)
-      const next: View = { zoom: z.scale, h: z.x, v: z.y }
-      viewRef.current = next
-      setView(next)
+      // A continuous burst of wheel / trackpad zooming becomes one history entry.
+      viewRef.current = { zoom: z.scale, h: z.x, v: z.y }
+      onCommit({ view: viewRef.current }, { group: 'wheel-zoom', windowMs: 600 })
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [source, canvasSize, display, keep, isCropping])
+  }, [source, canvasSize, display, keep, isCropping, onCommit])
 
   /** Pointer position in canvas pixels, relative to the canvas centre (which is the workspace centre). */
   const toCanvas = (e: PointerEvent): Point => {
@@ -235,7 +290,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
 
   const beginGesture = () => {
     gesture.current = pointers.current.size
-      ? { base: current(), baseView: viewRef.current, start: [...pointers.current.values()] }
+      ? { base: current(), baseView: shown(), start: [...pointers.current.values()] }
       : null
     setDragging(pointers.current.size > 0)
   }
@@ -263,7 +318,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
     if (now.length === 1 && start.length === 1) {
       // A plain drag keeps the zoom intention (fit / fill / manual) and makes the position manual.
       const moved = constrain({ ...base, x: base.x + now[0].x - start[0].x, y: base.y + now[0].y - start[0].y }, canvasSize, source, keep)
-      commit({ ...baseView, h: moved.x, v: moved.y })
+      preview({ ...baseView, h: moved.x, v: moved.y })
     } else if (now.length === 2 && start.length === 2) {
       const dist = (p: Point[]) => Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) || 1
       const mid = (p: Point[]) => ({ x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 })
@@ -272,33 +327,41 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
       // Zoom about where the fingers started, then follow the fingers' movement.
       const zoomed = zoomAbout(base, dist(now) / dist(start), m0.x, m0.y, canvasSize, source, keep)
       const p = constrain({ ...zoomed, x: zoomed.x + m1.x - m0.x, y: zoomed.y + m1.y - m0.y }, canvasSize, source, keep)
-      commit({ zoom: p.scale, h: p.x, v: p.y })
+      preview({ zoom: p.scale, h: p.x, v: p.y })
     }
   }
 
   const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
     if (!pointers.current.delete(e.pointerId)) return
-    // Restart from the current view so lifting one finger of a pinch doesn't make the image jump.
-    beginGesture()
+    if (pointers.current.size) {
+      // Restart from the current view so lifting one finger of a pinch doesn't make the image jump.
+      beginGesture()
+      return
+    }
+    gesture.current = null
+    setDragging(false)
+    // The whole drag or pinch becomes ONE history entry (none if nothing actually changed).
+    if (liveRef.current) commitView(liveRef.current)
   }
 
   const zoomBy = (factor: number) => {
     const z = zoomAbout(current(), factor, 0, 0, canvasSize, source, keep)
-    commit({ zoom: z.scale, h: z.x, v: z.y })
+    commitView({ zoom: z.scale, h: z.x, v: z.y })
   }
   /** FIT: whole visible image inside the canvas, centred. FILL: canvas fully covered, centred, overflow clipped. */
-  const fit = () => commit(FITTED)
-  const fill = () => commit({ zoom: 'fill', h: 'center', v: 'center' })
+  const fit = () => commitView(FITTED)
+  const fill = () => commitView({ zoom: 'fill', h: 'center', v: 'center' })
   /** Alignment keeps the zoom and the other axis; only this axis snaps to the canvas edge or centre. */
-  const alignH = (to: HAlign) => commit({ ...viewRef.current, h: to })
-  const alignV = (to: VAlign) => commit({ ...viewRef.current, v: to })
+  const alignH = (to: HAlign) => commitView({ ...shown(), h: to })
+  const alignV = (to: VAlign) => commitView({ ...shown(), v: to })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (isCropping) return
     const step = (e.shiftKey ? KEY_PAN * 4 : KEY_PAN) / display
     const pan = (dx: number, dy: number) => {
       const v = constrain({ ...current(), x: current().x + dx, y: current().y + dy }, canvasSize, source, keep)
-      commit({ ...viewRef.current, h: v.x, v: v.y })
+      // Holding or repeating an arrow key is one entry.
+      commitView({ ...shown(), h: v.x, v: v.y }, { group: 'key-pan', windowMs: 800 })
     }
     const actions: Record<string, () => void> = {
       ArrowLeft: () => pan(-step, 0),
@@ -327,56 +390,137 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
   const startCrop = () => {
     setGuidesOpen(false)
     setPositionOpen(false)
-    setCropping({ draft: crop ?? fullRect(image), ratioId: 'free', locked: null })
+    setLiveDraft(null)
+    cropHistory.reset({ draft: crop ?? fullRect(image), ratioId: 'free', locked: null })
   }
 
   const cancelCrop = () => {
-    setCropping(null)
+    cropHistory.reset(null)
+    setLiveDraft(null)
     focusCropButton()
   }
 
   const applyCrop = () => {
     if (!cropping) return
-    const next = roundRect(cropping.draft, image)
-    setCrop(isFullRect(next, image) ? null : next)
-    setCropping(null)
-    commit(FITTED) // show the new region fitted to the canvas
+    const next = roundRect(liveDraft ?? cropping.draft, image)
+    // ONE project entry for the whole crop session: the new crop, shown fitted to the canvas.
+    viewRef.current = FITTED
+    onCommit({ crop: isFullRect(next, image) ? null : next, view: FITTED })
+    cropHistory.reset(null)
+    setLiveDraft(null)
     focusCropButton()
   }
 
-  const resetDraft = () => setCropping((c) => c && { draft: fullRect(image), ratioId: 'free', locked: null })
+  const resetDraft = () => cropHistory.set((c) => c && { draft: fullRect(image), ratioId: 'free', locked: null })
 
-  /** Back to the original composition: no crop, image fitted to the canvas. */
+  /** Back to the original composition: no crop, image fitted to the canvas. One history entry. */
   const restoreOriginal = () => {
-    setCrop(null)
-    commit(FITTED)
+    viewRef.current = FITTED
+    onCommit({ crop: null, view: FITTED })
   }
 
   const chooseRatio = (id: CropRatioId) =>
-    setCropping((c) => {
+    cropHistory.set((c) => {
       if (!c) return c
       const ratio = CROP_RATIOS.find((r) => r.id === id)?.ratio ?? null
       return ratio ? { draft: rectForRatio(image, ratio), ratioId: id, locked: ratio } : { ...c, ratioId: 'free', locked: null }
     })
 
   const toggleLock = () =>
-    setCropping((c) => c && (c.locked ? { ...c, ratioId: 'free', locked: null } : { ...c, locked: c.draft.width / c.draft.height }))
+    cropHistory.set((c) => c && (c.locked ? { ...c, ratioId: 'free', locked: null } : { ...c, locked: c.draft.width / c.draft.height }))
 
   const toggleGuide = (key: GuideKey) => setGuides((g) => ({ ...g, [key]: !g[key] }))
 
-  const v = constrain(resolve(view, canvasSize, source), canvasSize, source, keep)
+  // ---- Undo / redo ----
+  const activeHistory: HistoryControls = isCropping ? cropHistory : history
+
+  const runUndo = () => {
+    if (!activeHistory.canUndo) return
+    setLiveDraft(null)
+    activeHistory.undo()
+    // The last step was undone: 復原 disables, so keep keyboard focus on 重做.
+    if (activeHistory.undoCount === 1 && document.activeElement === undoRef.current) {
+      requestAnimationFrame(() => redoRef.current?.focus())
+    }
+  }
+
+  const runRedo = () => {
+    if (!activeHistory.canRedo) return
+    setLiveDraft(null)
+    activeHistory.redo()
+    if (activeHistory.redoCount === 1 && document.activeElement === redoRef.current) {
+      requestAnimationFrame(() => undoRef.current?.focus())
+    }
+  }
+
+  // Ctrl + Z, Ctrl + Shift + Z and Ctrl + Y (⌘ on Mac). Re-subscribed each render so it always uses the
+  // latest history. Text fields keep their own undo, and nothing happens mid-gesture.
+  useEffect(() => {
+    const onKey = (e: WindowEventMap['keydown']) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      if (isTypingTarget(e.target)) return
+      const key = e.key.toLowerCase()
+      const isZ = key === 'z' || e.code === 'KeyZ'
+      const isY = key === 'y' || e.code === 'KeyY'
+      if (!isZ && !isY) return
+      if (pointers.current.size) return
+      const redo = isY || e.shiftKey
+      if (redo ? !activeHistory.canRedo : !activeHistory.canUndo) return
+      e.preventDefault()
+      if (redo) runRedo()
+      else runUndo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const shownView = liveView ?? view
+  const v = constrain(resolve(shownView, canvasSize, source), canvasSize, source, keep)
   const { min, max } = limits(canvasSize, source)
   // Zoom is shown relative to the output: 100% means one image pixel per canvas pixel.
   const percent = `${Math.round(v.scale * 100)}%`
   const sizeText = `${canvasSize.width} × ${canvasSize.height} px`
-  const placementText = describePlacement(view, percent)
-  const draftText = cropping ? `${Math.round(cropping.draft.width)} × ${Math.round(cropping.draft.height)} px` : ''
+  const placementText = describePlacement(shownView, percent)
+  const draftRect = cropping ? (liveDraft ?? cropping.draft) : null
+  const draftText = draftRect ? `${Math.round(draftRect.width)} × ${Math.round(draftRect.height)} px` : ''
   const lockedLabel = cropping?.locked
     ? (CROP_RATIOS.find((r) => r.id === cropping.ratioId && r.ratio)?.label ?? `${cropping.locked.toFixed(2)}:1`)
     : null
 
+  const historyControls = (
+    <div className="history-controls" role="group" aria-label={isCropping ? '裁切框的復原與重做' : '復原與重做'}>
+      <button
+        ref={undoRef}
+        type="button"
+        className="tool-btn tool-btn--labelled history-btn"
+        aria-label={isCropping ? '復原裁切框調整' : '復原'}
+        aria-keyshortcuts="Control+Z Meta+Z"
+        title="復原（Ctrl+Z）"
+        disabled={!activeHistory.canUndo}
+        onClick={runUndo}
+      >
+        <UndoIcon size={20} />
+        <span className="tool-btn__text">復原</span>
+      </button>
+      <button
+        ref={redoRef}
+        type="button"
+        className="tool-btn tool-btn--labelled history-btn"
+        aria-label={isCropping ? '重做裁切框調整' : '重做'}
+        aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z"
+        title="重做（Ctrl+Shift+Z 或 Ctrl+Y）"
+        disabled={!activeHistory.canRedo}
+        onClick={runRedo}
+      >
+        <RedoIcon size={20} />
+        <span className="tool-btn__text">重做</span>
+      </button>
+    </div>
+  )
+
   return (
     <>
+      {historySlot && createPortal(historyControls, historySlot)}
       <div
         ref={workspaceRef}
         className="studio-canvas"
@@ -399,12 +543,16 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
             <CropOverlay
               src={image.url}
               image={image}
-              rect={cropping.draft}
+              rect={draftRect ?? cropping.draft}
               ratio={cropping.locked}
               workspace={workspace}
               guides={guides}
               frameRef={cropFrameRef}
-              onChange={(draft) => setCropping((c) => c && { ...c, draft })}
+              onPreview={setLiveDraft}
+              onCommit={(draft, options) => {
+                setLiveDraft(null)
+                cropHistory.set((c) => c && { ...c, draft }, options)
+              }}
               onApply={applyCrop}
               onCancel={cancelCrop}
             />
@@ -521,7 +669,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
               <button
                 type="button"
                 className="fit-fill__btn"
-                aria-pressed={view.zoom === 'fit'}
+                aria-pressed={shownView.zoom === 'fit'}
                 aria-label="符合：完整顯示圖片，畫布可能留白"
                 onClick={fit}
               >
@@ -534,7 +682,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
               <button
                 type="button"
                 className="fit-fill__btn"
-                aria-pressed={view.zoom === 'fill'}
+                aria-pressed={shownView.zoom === 'fill'}
                 aria-label="填滿：鋪滿畫布，超出畫布的部分不顯示"
                 onClick={fill}
               >
@@ -553,7 +701,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
                     key={a.to}
                     type="button"
                     className="align-btn"
-                    aria-pressed={view.h === a.to}
+                    aria-pressed={shownView.h === a.to}
                     aria-label={a.label}
                     title={a.label}
                     onClick={() => alignH(a.to)}
@@ -568,7 +716,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
                     key={a.to}
                     type="button"
                     className="align-btn"
-                    aria-pressed={view.v === a.to}
+                    aria-pressed={shownView.v === a.to}
                     aria-label={a.label}
                     title={a.label}
                     onClick={() => alignV(a.to)}

@@ -224,3 +224,17 @@ export const AlignBottomIcon = (p: IconProps) => (
     <rect x="13.5" y="9.5" width="4" height="7" rx="1" />
   </Icon>
 )
+
+export const UndoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M9 7.5 4.5 12 9 16.5" />
+    <path d="M4.5 12h10a5 5 0 0 1 0 10h-2" />
+  </Icon>
+)
+
+export const RedoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m15 7.5 4.5 4.5-4.5 4.5" />
+    <path d="M19.5 12h-10a5 5 0 0 0 0 10h2" />
+  </Icon>
+)

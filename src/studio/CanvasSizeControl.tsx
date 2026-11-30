@@ -9,7 +9,7 @@ function RatioShape({ size, dashed }: { size: CanvasSize; dashed?: boolean }) {
 }
 
 export function CanvasSizeControl({ state }: { state: CanvasSizeState }) {
-  const { choice, size, draft, errors, selectPreset, selectCustom, updateDraft } = state
+  const { choice, size, draft, errors, selectPreset, selectCustom, beginTyping, updateDraft } = state
   const hasError = Boolean(errors.width || errors.height)
   const preset = CANVAS_PRESETS.find((p) => p.id === choice)
 
@@ -76,6 +76,7 @@ export function CanvasSizeControl({ state }: { state: CanvasSizeState }) {
                 aria-label="畫布寬度（像素）"
                 aria-invalid={errors.width ? true : undefined}
                 aria-describedby={errors.width ? 'size-error-width' : undefined}
+                onFocus={beginTyping}
                 onChange={(e) => updateDraft('width', e.target.value)}
               />
               <span className="size-field__unit">px</span>
@@ -95,6 +96,7 @@ export function CanvasSizeControl({ state }: { state: CanvasSizeState }) {
                 aria-label="畫布高度（像素）"
                 aria-invalid={errors.height ? true : undefined}
                 aria-describedby={errors.height ? 'size-error-height' : undefined}
+                onFocus={beginTyping}
                 onChange={(e) => updateDraft('height', e.target.value)}
               />
               <span className="size-field__unit">px</span>

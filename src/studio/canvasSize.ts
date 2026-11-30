@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 /*
  * Canvas dimensions: the size of the finished picture, independent of the imported image.
@@ -46,53 +46,85 @@ export function ratioLabel({ width, height }: CanvasSize) {
 
 type Draft = { width: string; height: string }
 
+/** What the history stores for the canvas: see CanvasValue in project.ts. */
+export type CanvasValue = { choice: CanvasChoice; custom: CanvasSize | null }
+
+export function sizeOf({ choice, custom }: CanvasValue): CanvasSize {
+  if (choice === 'custom' && custom) return custom
+  return (CANVAS_PRESETS.find((p) => p.id === choice) ?? CANVAS_PRESETS[0]).size
+}
+
 /**
- * Selected canvas size. Switching between presets and custom never loses anything:
- * the custom fields keep what was typed, and the canvas keeps the last valid custom size.
+ * Canvas size control, driven by the editing history.
+ *
+ * `value` (the chosen preset / custom size) lives in the project history, so undo and redo restore it.
+ * The text typed into the custom fields is UI state and stays here. It is tied to the custom size it was
+ * typed against: when undo / redo bring back a different size, the fields show that size again.
+ * Switching between presets and custom never loses anything, as before.
  */
-export function useCanvasSize() {
-  const [choice, setChoice] = useState<CanvasChoice>('square')
-  const [draft, setDraft] = useState<Draft | null>(null)
-  const [custom, setCustom] = useState<CanvasSize | null>(null)
+export function useCanvasSizeControl(
+  value: CanvasValue,
+  onChange: (next: CanvasValue, options?: { group?: string }) => void,
+) {
+  const [typed, setTyped] = useState<(Draft & { forSize: CanvasSize | null }) | null>(null)
+  // Each focus of a custom field starts a new typing session; all valid sizes typed in it become one history entry.
+  const typingSession = useRef(0)
 
-  const preset = CANVAS_PRESETS.find((p) => p.id === choice)
-  const size: CanvasSize = choice === 'custom' && custom ? custom : (preset ?? CANVAS_PRESETS[0]).size
+  const { choice, custom } = value
+  const size = sizeOf(value)
 
-  const widthResult = draft ? parseDimension(draft.width, '寬度') : null
-  const heightResult = draft ? parseDimension(draft.height, '高度') : null
+  // The fields show what was typed, unless the history has since moved to a different custom size.
+  const draft: Draft | null =
+    typed && typed.forSize === custom
+      ? { width: typed.width, height: typed.height }
+      : custom
+        ? { width: String(custom.width), height: String(custom.height) }
+        : null
 
-  const selectPreset = (id: PresetId) => setChoice(id)
+  const widthResult = draft && choice === 'custom' ? parseDimension(draft.width, '寬度') : null
+  const heightResult = draft && choice === 'custom' ? parseDimension(draft.height, '高度') : null
+
+  const selectPreset = (id: PresetId) => onChange({ ...value, choice: id })
 
   const selectCustom = () => {
     // First time only: start from the size currently on screen, so nothing jumps.
-    if (!draft) {
-      setDraft({ width: String(size.width), height: String(size.height) })
-      setCustom(size)
-    }
-    setChoice('custom')
+    const start = custom ?? size
+    onChange({ choice: 'custom', custom: start })
   }
 
-  const updateDraft = (field: keyof Draft, value: string) => {
-    const next = { ...(draft ?? { width: '', height: '' }), [field]: value }
-    setDraft(next)
+  const beginTyping = () => {
+    typingSession.current += 1
+  }
+
+  const updateDraft = (field: keyof Draft, text: string) => {
+    const next = { ...(draft ?? { width: '', height: '' }), [field]: text }
     const w = parseDimension(next.width, '寬度')
     const h = parseDimension(next.height, '高度')
     // Only a fully valid pair changes the canvas; otherwise it keeps the last valid size.
-    if (w.ok && h.ok) setCustom({ width: w.value, height: h.value })
+    if (w.ok && h.ok) {
+      const nextCustom = { width: w.value, height: h.value }
+      setTyped({ ...next, forSize: nextCustom })
+      // One entry per field per typing session; the field name keeps width and height apart
+      // even if a focus event is missed.
+      onChange({ choice: 'custom', custom: nextCustom }, { group: `canvas-custom-${field}-${typingSession.current}` })
+    } else {
+      setTyped({ ...next, forSize: custom })
+    }
   }
 
   return {
     choice,
     size,
-    draft,
+    draft: choice === 'custom' ? draft : null,
     errors: {
       width: widthResult && !widthResult.ok ? widthResult.error : null,
       height: heightResult && !heightResult.ok ? heightResult.error : null,
     },
     selectPreset,
     selectCustom,
+    beginTyping,
     updateDraft,
   }
 }
 
-export type CanvasSizeState = ReturnType<typeof useCanvasSize>
+export type CanvasSizeState = ReturnType<typeof useCanvasSizeControl>

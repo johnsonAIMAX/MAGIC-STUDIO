@@ -13,7 +13,7 @@ const MIN_FRAME = 48 // screen px: the smallest frame that stays easy to grab
 const KEY_STEP = 8 // screen px per arrow key press
 const HANDLES: Handle[] = ['nw', 'ne', 'sw', 'se']
 
-type Drag = { id: number; mode: 'move' | Handle; x: number; y: number; start: Rect }
+type Drag = { id: number; mode: 'move' | Handle; x: number; y: number; start: Rect; last: Rect | null }
 
 type CropOverlayProps = {
   src: string
@@ -23,12 +23,27 @@ type CropOverlayProps = {
   workspace: { w: number; h: number }
   guides: GuideState
   frameRef: Ref<HTMLDivElement>
-  onChange: (rect: Rect) => void
+  /** Shows the frame while it is being dragged or resized (not recorded). */
+  onPreview: (rect: Rect) => void
+  /** Records a finished change: one per drag or resize; repeated key presses merge via `group`. */
+  onCommit: (rect: Rect, options?: { group?: string; windowMs?: number }) => void
   onApply: () => void
   onCancel: () => void
 }
 
-export function CropOverlay({ src, image, rect, ratio, workspace, guides, frameRef, onChange, onApply, onCancel }: CropOverlayProps) {
+export function CropOverlay({
+  src,
+  image,
+  rect,
+  ratio,
+  workspace,
+  guides,
+  frameRef,
+  onPreview,
+  onCommit,
+  onApply,
+  onCancel,
+}: CropOverlayProps) {
   const drag = useRef<Drag | null>(null)
   const [active, setActive] = useState<Drag['mode'] | null>(null)
 
@@ -51,7 +66,7 @@ export function CropOverlay({ src, image, rect, ratio, workspace, guides, frameR
       // Synthetic events cannot be captured; the drag still works while over the image.
     }
     const mode = target.dataset.crop as Drag['mode']
-    drag.current = { id: e.pointerId, mode, x: e.clientX, y: e.clientY, start: rect }
+    drag.current = { id: e.pointerId, mode, x: e.clientX, y: e.clientY, start: rect, last: null }
     setActive(mode)
   }
 
@@ -60,25 +75,31 @@ export function CropOverlay({ src, image, rect, ratio, workspace, guides, frameR
     if (!d || d.id !== e.pointerId) return
     const dx = (e.clientX - d.x) / ds
     const dy = (e.clientY - d.y) / ds
-    onChange(d.mode === 'move' ? moveRect(d.start, dx, dy, image) : resizeRect(d.start, d.mode, dx, dy, image, ratio, min))
+    d.last = d.mode === 'move' ? moveRect(d.start, dx, dy, image) : resizeRect(d.start, d.mode, dx, dy, image, ratio, min)
+    onPreview(d.last)
   }
 
   const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag.current?.id !== e.pointerId) return
+    const d = drag.current
+    if (d?.id !== e.pointerId) return
     drag.current = null
     setActive(null)
+    // The whole drag or resize becomes one history entry (the history ignores it if nothing changed).
+    if (d.last) onCommit(d.last)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = (e.shiftKey ? KEY_STEP * 4 : KEY_STEP) / ds
+    // Holding or repeating a key is one history entry.
+    const key = (r: Rect) => onCommit(r, { group: 'crop-key', windowMs: 800 })
     const actions: Record<string, () => void> = {
-      ArrowLeft: () => onChange(moveRect(rect, -step, 0, image)),
-      ArrowRight: () => onChange(moveRect(rect, step, 0, image)),
-      ArrowUp: () => onChange(moveRect(rect, 0, -step, image)),
-      ArrowDown: () => onChange(moveRect(rect, 0, step, image)),
-      '+': () => onChange(scaleRect(rect, 1.05, image, min)),
-      '=': () => onChange(scaleRect(rect, 1.05, image, min)),
-      '-': () => onChange(scaleRect(rect, 1 / 1.05, image, min)),
+      ArrowLeft: () => key(moveRect(rect, -step, 0, image)),
+      ArrowRight: () => key(moveRect(rect, step, 0, image)),
+      ArrowUp: () => key(moveRect(rect, 0, -step, image)),
+      ArrowDown: () => key(moveRect(rect, 0, step, image)),
+      '+': () => key(scaleRect(rect, 1.05, image, min)),
+      '=': () => key(scaleRect(rect, 1.05, image, min)),
+      '-': () => key(scaleRect(rect, 1 / 1.05, image, min)),
       Enter: onApply,
       Escape: onCancel,
     }

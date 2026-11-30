@@ -1344,3 +1344,53 @@
     display: none;
   }
 }
+
+/* ==== Chapter 02-B-4: undo / redo controls in the title row ==== */
+.studio-head__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The canvas renders its controls into this slot; it adds no box of its own. */
+.studio-history-slot {
+  display: contents;
+}
+
+.history-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Disabled must read as unavailable at a glance, in both themes. */
+.history-btn:disabled {
+  opacity: 0.4;
+}
+
+.history-btn:disabled > svg {
+  color: var(--color-disabled-text);
+}
+
+@media (min-width: 1024px) {
+  .studio-head__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+  }
+
+  .history-controls {
+    gap: var(--space-2);
+  }
+
+  .history-btn {
+    min-width: 96px;
+    padding: 0 var(--space-4);
+    border-color: var(--color-border-strong);
+  }
+
+  .history-btn:disabled {
+    border-style: dashed;
+  }
+}

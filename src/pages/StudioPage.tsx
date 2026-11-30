@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
 import { AlertIcon, ArrowLeftIcon, CloseIcon, ImagePlusIcon } from '../components/icons'
 import { FEATURES } from '../features'
 import { href } from '../router'
 import { CanvasSizeControl } from '../studio/CanvasSizeControl'
-import { useCanvasSize } from '../studio/canvasSize'
+import { sizeOf, useCanvasSizeControl } from '../studio/canvasSize'
 import { EditorCanvas } from '../studio/EditorCanvas'
+import { useHistory, type SetOptions } from '../studio/history'
 import { ACCEPT_ATTRIBUTE, MAX_FILE_BYTES, formatBytes, readImageFile, type LoadedImage } from '../studio/imageFile'
+import { freshProject, type ProjectState } from '../studio/project'
 import './StudioPage.css'
 
 export function StudioPage() {
@@ -14,8 +16,19 @@ export function StudioPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [dragOver, setDragOver] = useState(false)
-  // Lives here, not in the canvas, so the chosen size survives replacing the image.
-  const canvasSize = useCanvasSize()
+  // The one editing history for the studio: canvas size, crop and image placement.
+  // It lives here, not in the canvas, so the chosen canvas size survives replacing the image.
+  const history = useHistory<ProjectState>(freshProject)
+  const project = history.present
+  const { set: setProject } = history
+  /** Records a change to the project (merged into one entry when `options.group` repeats). */
+  const commit = useCallback(
+    (patch: Partial<ProjectState>, options?: SetOptions) => setProject((prev) => ({ ...prev, ...patch }), options),
+    [setProject],
+  )
+  const canvasSize = useCanvasSizeControl(project.canvas, (canvas, options) => commit({ canvas }, options))
+  // The canvas renders its undo / redo buttons into the title row through this slot.
+  const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null)
   const alive = useRef(true)
 
   // Release the previous object URL whenever the image is replaced, and on leaving the page.
@@ -46,6 +59,9 @@ export function StudioPage() {
     setBusy(false)
     if (result.ok) {
       setImage(result.image)
+      // A new image starts a new history: earlier crops refer to the old image's pixels.
+      // The chosen canvas size carries over.
+      history.reset((prev) => freshProject(prev.canvas))
       setError(null)
     } else {
       // A failed replacement keeps the current image on the canvas.
@@ -75,6 +91,8 @@ export function StudioPage() {
         </a>
         <div className="studio-head__row">
           <h1 className="studio-head__title">{FEATURES.studio.title}</h1>
+          <div className="studio-head__actions">
+            <div ref={setHistorySlot} className="studio-history-slot" />
           {/* Mobile only: keeps the toolbar under the canvas short. Desktop has it in the side panel. */}
           {image && (
             <button
@@ -87,6 +105,7 @@ export function StudioPage() {
               <ImagePlusIcon size={20} />
             </button>
           )}
+          </div>
         </div>
       </div>
 
@@ -116,7 +135,12 @@ export function StudioPage() {
           <EditorCanvas
             key={image.url}
             image={image}
-            canvasSize={canvasSize.size}
+            canvasSize={sizeOf(project.canvas)}
+            crop={project.crop}
+            view={project.view}
+            history={history}
+            historySlot={historySlot}
+            onCommit={commit}
             sizeControl={<CanvasSizeControl state={canvasSize} />}
             onReplace={openPicker}
           />
