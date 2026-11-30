@@ -1,80 +1,81 @@
 /*
- * MAGIC STUDIO — semantic theme tokens
+ * MAGIC STUDIO — semantic theme tokens (Dried Rose)
  * The active theme is set by data-theme="light" | "dark" on <html>.
+ * Contrast notes are WCAG ratios against --color-bg unless stated.
  */
 :root,
 [data-theme="light"] {
   color-scheme: light;
 
-  --color-bg: var(--palette-cream-100);
-  --color-surface: var(--palette-cream-50);
-  --color-surface-elevated: #ffffff;
-  --color-surface-sunken: var(--palette-cream-200);
+  --color-bg: var(--palette-rose-100);
+  --color-surface: var(--palette-rose-50);
+  --color-surface-elevated: var(--palette-rose-white);
+  --color-surface-sunken: var(--palette-rose-150);
 
-  --color-text: var(--palette-coffee-800);
-  --color-text-secondary: var(--palette-coffee-500);
-  --color-text-on-accent: var(--palette-white-warm);
+  --color-text: var(--palette-deep-berry); /* 7.9:1 */
+  --color-text-secondary: var(--palette-smoky-berry-text); /* 5.1:1; 4.7:1 on sunken surface */
+  --color-text-on-accent: var(--palette-rose-50); /* 5.1:1 on --color-accent */
 
-  --color-accent: var(--palette-terracotta-600);
-  --color-accent-soft: var(--palette-terracotta-400);
-  --color-sage: var(--palette-sage-400);
-  --color-sage-strong: var(--palette-sage-600);
-  --color-rose: var(--palette-rose-400);
-  --color-rose-strong: var(--palette-rose-600);
+  /* Primary accent: buttons, links, active states */
+  --color-accent: var(--palette-smoky-berry);
+  /* Secondary accents: decorative fills, tags, highlights */
+  --color-accent-soft: var(--palette-dried-rose);
+  --color-accent-secondary: var(--palette-dusty-rose);
+  --color-accent-subtle: var(--palette-soft-rose);
 
-  --color-logo-mark: var(--palette-terracotta-400);
-  --color-logo-spark: var(--palette-rose-400);
+  --color-logo-mark: var(--palette-dusty-rose); /* 3.2:1 */
+  --color-logo-spark: var(--palette-dried-rose);
 
-  --color-border: var(--palette-cream-300);
-  --color-border-strong: #cbbfab;
+  --color-border: var(--palette-rose-250);
+  --color-border-strong: var(--palette-rose-350);
 
-  --color-accent-hover: var(--palette-terracotta-700);
-  --color-accent-active: #7a4731;
-  --color-hover-overlay: rgb(101 89 79 / 0.06);
-  --color-press-overlay: rgb(101 89 79 / 0.12);
-  --color-focus-ring: var(--palette-sage-600);
-  --color-disabled-bg: var(--palette-cream-200);
-  --color-disabled-text: #a89c8e;
+  --color-accent-hover: var(--palette-deep-berry);
+  --color-accent-active: var(--palette-deep-berry-pressed);
+  --color-hover-overlay: rgb(85 67 77 / 0.06);
+  --color-press-overlay: rgb(85 67 77 / 0.12);
+  --color-focus-ring: var(--palette-smoky-berry);
+  --color-disabled-bg: var(--palette-rose-150);
+  --color-disabled-text: var(--palette-rose-muted);
+  --color-scrim: rgb(85 67 77 / 0.32);
 
-  --shadow-sm: 0 1px 2px rgb(78 66 57 / 0.06), 0 1px 1px rgb(78 66 57 / 0.04);
-  --shadow-md: 0 6px 18px -6px rgb(78 66 57 / 0.14), 0 2px 4px rgb(78 66 57 / 0.05);
-  --shadow-lg: 0 24px 48px -16px rgb(78 66 57 / 0.2);
+  --shadow-sm: 0 1px 2px rgb(85 67 77 / 0.06), 0 1px 1px rgb(85 67 77 / 0.04);
+  --shadow-md: 0 6px 18px -6px rgb(85 67 77 / 0.16), 0 2px 4px rgb(85 67 77 / 0.05);
+  --shadow-lg: 0 24px 48px -16px rgb(85 67 77 / 0.22);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  --color-bg: var(--palette-charcoal-900);
-  --color-surface: var(--palette-charcoal-850);
-  --color-surface-elevated: var(--palette-greygreen-800);
-  --color-surface-sunken: #181a19;
+  --color-bg: var(--palette-night-900);
+  --color-surface: var(--palette-night-800);
+  --color-surface-elevated: var(--palette-night-700);
+  --color-surface-sunken: var(--palette-night-950);
 
-  --color-text: var(--palette-ivory-100);
-  --color-text-secondary: var(--palette-ivory-300);
-  --color-text-on-accent: var(--palette-charcoal-900);
+  --color-text: var(--palette-rose-ivory); /* 11.1:1 */
+  --color-text-secondary: var(--palette-pale-rose); /* 7.3:1 */
+  --color-text-on-accent: var(--palette-night-900); /* 5.3:1 on --color-accent */
 
-  --color-accent: var(--palette-terracotta-dk);
-  --color-accent-soft: #b88468;
-  --color-sage: var(--palette-sage-dk);
-  --color-sage-strong: var(--palette-sage-300);
-  --color-rose: var(--palette-rose-dk);
-  --color-rose-strong: var(--palette-rose-300);
+  --color-accent: var(--palette-dried-rose);
+  --color-accent-soft: var(--palette-dusty-rose);
+  --color-accent-secondary: var(--palette-pale-rose);
+  --color-accent-subtle: var(--palette-smoky-berry);
 
-  --color-logo-mark: var(--palette-terracotta-dk);
-  --color-logo-spark: var(--palette-rose-dk);
+  --color-logo-mark: var(--palette-dried-rose); /* 5.3:1 */
+  --color-logo-spark: var(--palette-soft-rose);
 
-  --color-border: var(--palette-greygreen-700);
-  --color-border-strong: var(--palette-greygreen-600);
+  --color-border: var(--palette-night-600);
+  --color-border-strong: var(--palette-night-500);
 
-  --color-accent-hover: var(--palette-terracotta-dk-hover);
-  --color-accent-active: #c8916f;
-  --color-hover-overlay: rgb(239 231 218 / 0.06);
-  --color-press-overlay: rgb(239 231 218 / 0.12);
-  --color-focus-ring: var(--palette-sage-dk);
-  --color-disabled-bg: var(--palette-greygreen-800);
-  --color-disabled-text: #7d766c;
+  --color-accent-hover: var(--palette-pale-rose);
+  --color-accent-active: var(--palette-dried-rose-pressed);
+  --color-hover-overlay: rgb(240 221 224 / 0.06);
+  --color-press-overlay: rgb(240 221 224 / 0.12);
+  --color-focus-ring: var(--palette-pale-rose);
+  --color-disabled-bg: var(--palette-night-700);
+  --color-disabled-text: var(--palette-night-muted);
+  --color-scrim: rgb(20 12 17 / 0.6);
 
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-md: 0 8px 20px -8px rgb(0 0 0 / 0.5), 0 2px 4px rgb(0 0 0 / 0.25);
-  --shadow-lg: 0 28px 56px -20px rgb(0 0 0 / 0.6);
+  --shadow-sm: 0 1px 2px rgb(20 12 17 / 0.35);
+  --shadow-md: 0 8px 20px -8px rgb(20 12 17 / 0.55), 0 2px 4px rgb(20 12 17 / 0.3);
+  --shadow-lg: 0 28px 56px -20px rgb(20 12 17 / 0.65);
 }

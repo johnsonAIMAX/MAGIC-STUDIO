@@ -3,45 +3,36 @@
  * Raw values live here only. Components use the semantic tokens in themes.css.
  */
 :root {
-  /* ---- Brand palette: light-ground values ---- */
-  --palette-cream-50: #fbf8f2;
-  --palette-cream-100: #f4efe5;
-  --palette-cream-200: #ebe3d5;
-  --palette-cream-300: #ddd2c0;
+  /* ---- Dried Rose palette: core brand colours ---- */
+  --palette-soft-rose: #e8d5d5;
+  --palette-dried-rose: #c58f98;
+  --palette-dusty-rose: #a97883;
+  --palette-smoky-berry: #80616f;
+  --palette-deep-berry: #55434d;
+  --palette-deep-berry-pressed: #45363e;
+  --palette-smoky-berry-text: #7a5b69; /* Smoky Berry darkened for small text: 4.7:1+ on every light surface */
 
-  --palette-sage-300: #bcc7b5;
-  --palette-sage-400: #a8b5a0;
-  --palette-sage-600: #6f7d67;
+  /* ---- Light-ground neutrals ---- */
+  --palette-rose-white: #ffffff;
+  --palette-rose-50: #fbf6f6; /* primary surface */
+  --palette-rose-100: #f5ecec; /* page background */
+  --palette-rose-150: #efe2e3; /* secondary surface */
+  --palette-rose-250: #e5d3d5; /* border */
+  --palette-rose-350: #c9a8af; /* strong border */
+  --palette-rose-muted: #b59ca4; /* disabled text */
 
-  --palette-rose-300: #e3bfbe;
-  --palette-rose-400: #d6a6a5;
-  --palette-rose-600: #a5706f;
+  /* ---- Dark-ground neutrals ---- */
+  --palette-night-950: #2a2228; /* sunken surface */
+  --palette-night-900: #30272d; /* page background */
+  --palette-night-800: #3b3038; /* primary surface */
+  --palette-night-700: #493942; /* secondary surface */
+  --palette-night-600: #57434d; /* border */
+  --palette-night-500: #6a5360; /* strong border */
+  --palette-night-muted: #8e7480; /* disabled text */
 
-  --palette-terracotta-300: #d9a285;
-  --palette-terracotta-400: #c58e70;
-  --palette-terracotta-600: #9e6145;
-  --palette-terracotta-700: #8a5239;
-
-  --palette-coffee-500: #736659; /* muted warm gray, 4.8:1 on cream */
-  --palette-coffee-700: #65594f;
-  --palette-coffee-800: #4e4239; /* primary text, 8.6:1 on cream */
-
-  /* ---- Brand palette: dark-ground values ---- */
-  --palette-charcoal-900: #1c1e1d;
-  --palette-charcoal-850: #222624;
-  --palette-greygreen-800: #2a302d;
-  --palette-greygreen-700: #343b37;
-  --palette-greygreen-600: #444c47;
-
-  --palette-ivory-100: #efe7da;
-  --palette-ivory-300: #bdb2a3;
-
-  --palette-sage-dk: #9fae97;
-  --palette-rose-dk: #cf9f9e;
-  --palette-terracotta-dk: #d9a285;
-  --palette-terracotta-dk-hover: #e4b49a;
-
-  --palette-white-warm: #fffbf5;
+  --palette-rose-ivory: #f0dde0; /* dark-theme primary text */
+  --palette-pale-rose: #d7aeb5; /* dark-theme secondary text */
+  --palette-dried-rose-pressed: #b9858f;
 
   /* ---- Typography ---- */
   --font-serif: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Palatino,

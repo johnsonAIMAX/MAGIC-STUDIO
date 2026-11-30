@@ -8,7 +8,7 @@ import './BrandLogo.css'
  * - A small aperture at the centre is the "moment" of illumination.
  * - An offset rose dot marks the spark landing — the idea becoming a work.
  */
-const STAR_PATH =
+export const STAR_PATH =
   'M32 4C33.2 21.5 36.4 29.6 54 32C36.4 34.4 33.2 42.5 32 60C30.8 42.5 27.6 34.4 10 32C27.6 29.6 30.8 21.5 32 4Z'
 const APERTURE_PATH = 'M29.2 32a2.8 2.8 0 1 0 5.6 0a2.8 2.8 0 1 0 -5.6 0Z'
 

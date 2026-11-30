@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <style>
-    .mark { fill: #c58e70; }
-    .spark { fill: #d6a6a5; }
+    .mark { fill: #a97883; }
+    .spark { fill: #c58f98; }
     @media (prefers-color-scheme: dark) {
-      .mark { fill: #d9a285; }
-      .spark { fill: #cf9f9e; }
+      .mark { fill: #c58f98; }
+      .spark { fill: #e8d5d5; }
     }
   </style>
   <path class="mark" d="M32 4C33.2 21.5 36.4 29.6 54 32C36.4 34.4 33.2 42.5 32 60C30.8 42.5 27.6 34.4 10 32C27.6 29.6 30.8 21.5 32 4Z"/>

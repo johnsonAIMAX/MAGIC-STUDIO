@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { BrandLogo, BrandMark } from '../components/BrandLogo'
-import { ThemeToggle } from '../components/ThemeToggle'
-import { useTheme } from '../theme'
+import { ArrowLeftIcon } from '../components/icons'
+import { href } from '../router'
+import type { Theme } from '../theme'
 import './BrandPreview.css'
 
 type Swatch = {
@@ -14,12 +15,12 @@ type Swatch = {
 }
 
 const SWATCHES: Swatch[] = [
-  { name: '奶油白', en: 'Cream', token: '--color-bg', role: '頁面背景', dark: { name: '深炭灰', en: 'Charcoal' } },
-  { name: '鼠尾草綠', en: 'Sage', token: '--color-sage', role: '輔助色' },
-  { name: '霧玫瑰', en: 'Dusty Rose', token: '--color-rose', role: '輔助色' },
-  { name: '陶土橘', en: 'Terracotta', token: '--color-accent', role: '主要強調' },
-  { name: '咖啡棕', en: 'Coffee', token: '--color-text', role: '主要文字', dark: { name: '暖象牙', en: 'Warm Ivory' } },
-  { name: '暖灰', en: 'Warm Gray', token: '--color-text-secondary', role: '次要文字', dark: { name: '淺暖灰', en: 'Light Warm Gray' } },
+  { name: '玫瑰白', en: 'Rose White', token: '--color-bg', role: '頁面背景', dark: { name: '莓夜', en: 'Berry Night' } },
+  { name: '柔霧玫瑰', en: 'Soft Rose', token: '--color-accent-subtle', role: '輔助色', dark: { name: '煙燻莓', en: 'Smoky Berry' } },
+  { name: '乾燥玫瑰', en: 'Dried Rose', token: '--color-accent-soft', role: '輔助色', dark: { name: '塵霧玫瑰', en: 'Dusty Rose' } },
+  { name: '塵霧玫瑰', en: 'Dusty Rose', token: '--color-accent-secondary', role: '輔助色', dark: { name: '淡玫瑰', en: 'Pale Rose' } },
+  { name: '煙燻莓', en: 'Smoky Berry', token: '--color-accent', role: '主要強調', dark: { name: '乾燥玫瑰', en: 'Dried Rose' } },
+  { name: '深莓棕', en: 'Deep Berry Brown', token: '--color-text', role: '主要文字', dark: { name: '玫瑰象牙', en: 'Rose Ivory' } },
 ]
 
 const SURFACES = [
@@ -33,9 +34,8 @@ function readToken(token: string) {
   return getComputedStyle(document.documentElement).getPropertyValue(token).trim().toUpperCase()
 }
 
-export function BrandPreview() {
-  const { theme, toggleTheme } = useTheme()
-  // useTheme sets data-theme before re-rendering, so reading here always reflects the active theme
+export function BrandPreview({ theme }: { theme: Theme }) {
+  // useTheme (in the app shell) sets data-theme before re-rendering, so reading here always reflects the active theme
   // and the labels never drift from the CSS.
   const values: Record<string, string> = Object.fromEntries(
     [...SWATCHES, ...SURFACES].map((s) => [s.token, readToken(s.token)]),
@@ -43,15 +43,12 @@ export function BrandPreview() {
 
   return (
     <div className="bp">
-      <header className="bp-bar">
-        <div className="bp-bar__brand">
-          <BrandMark size={28} />
-          <span className="bp-bar__name">MAGIC STUDIO</span>
-        </div>
-        <ThemeToggle theme={theme} onToggle={toggleTheme} />
-      </header>
+      <div className="bp-main">
+        <a href={href('/')} className="back-link">
+          <ArrowLeftIcon size={18} />
+          返回首頁
+        </a>
 
-      <main className="bp-main">
         <section className="bp-hero surface-elevated" aria-labelledby="bp-title">
           <h1 id="bp-title" className="t-label bp-hero__eyebrow">
             Brand Identity · 品牌識別系統
@@ -158,26 +155,26 @@ export function BrandPreview() {
           </div>
           <div className="bp-cards">
             <article className="bp-card surface-elevated">
-              <span className="bp-tag bp-tag--sage">插畫</span>
+              <span className="bp-tag bp-tag--dried">插畫</span>
               <h3 className="t-subheading">晨光裡的植物圖鑑</h3>
               <p className="t-body bp-muted">以水彩記錄窗邊植物的四季變化。</p>
               <button type="button" className="btn btn-secondary bp-card__action">查看作品</button>
             </article>
             <article className="bp-card surface-elevated">
-              <span className="bp-tag bp-tag--rose">手作</span>
+              <span className="bp-tag bp-tag--dusty">手作</span>
               <h3 className="t-subheading">陶土與溫度</h3>
               <p className="t-body bp-muted">一系列以手捏陶為主題的小型創作。</p>
               <button type="button" className="btn btn-secondary bp-card__action">查看作品</button>
             </article>
             <article className="bp-card surface">
-              <span className="bp-tag bp-tag--terracotta">工作坊</span>
+              <span className="bp-tag bp-tag--berry">工作坊</span>
               <h3 className="t-subheading">週末創作時光</h3>
               <p className="t-body bp-muted">平面卡片：使用 Surface 與邊框，不帶陰影。</p>
               <button type="button" className="btn btn-primary bp-card__action">了解更多</button>
             </article>
           </div>
         </section>
-      </main>
+      </div>
 
       <footer className="bp-footer">
         <BrandMark size={20} />

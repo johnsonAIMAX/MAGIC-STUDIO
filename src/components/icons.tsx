@@ -1,0 +1,84 @@
+import type { ReactNode } from 'react'
+
+/* Line icons on a 24px grid, 1.5px stroke, drawn in currentColor. Always decorative. */
+function Icon({ size = 24, children }: { size?: number; children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {children}
+    </svg>
+  )
+}
+
+type IconProps = { size?: number }
+
+export const MenuIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 7h16M4 12h16M4 17h10" />
+  </Icon>
+)
+
+export const CloseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </Icon>
+)
+
+export const ArrowRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Icon>
+)
+
+export const ArrowLeftIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </Icon>
+)
+
+export const HomeIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 11.5 12 5l8 6.5" />
+    <path d="M6.5 10v9.5h11V10" />
+  </Icon>
+)
+
+export const CameraIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" />
+    <circle cx="12" cy="12.5" r="3.5" />
+  </Icon>
+)
+
+export const CalendarIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+    <path d="M8 14.5h.01M12 14.5h.01M16 14.5h.01M8 17.5h.01M12 17.5h.01" strokeWidth="2" />
+  </Icon>
+)
+
+export const LibraryIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="7" y="3.5" width="13.5" height="13.5" rx="2.5" />
+    <path d="M3.5 7.5v10a3 3 0 0 0 3 3h10" />
+    <circle cx="11.5" cy="8.5" r="1.5" />
+    <path d="m7.5 15 3.5-3 2.5 2 2.5-2 4 3.5" />
+  </Icon>
+)
+
+export const CloudIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M7.5 18.5h9.25a4.25 4.25 0 0 0 .6-8.46A5.5 5.5 0 0 0 6.7 11.1a3.75 3.75 0 0 0 .8 7.4z" />
+  </Icon>
+)
