@@ -167,3 +167,60 @@ export const CheckIcon = (p: IconProps) => (
     <path d="m5 12.5 4.5 4.5L19 7.5" />
   </Icon>
 )
+
+export const FillIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+    <path d="M8 9h8v6H8z" fill="currentColor" stroke="none" opacity="0.35" />
+    <path d="M3.5 9.5 8 9M20.5 9.5 16 9M3.5 14.5 8 15M20.5 14.5 16 15" />
+  </Icon>
+)
+
+/* Alignment icons: a line for the edge or centre, bars for the content aligned to it. */
+export const AlignLeftIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4.5 3.5v17" />
+    <rect x="7.5" y="6.5" width="11" height="4" rx="1" />
+    <rect x="7.5" y="13.5" width="7" height="4" rx="1" />
+  </Icon>
+)
+
+export const AlignCenterHIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 3.5v17" strokeDasharray="2 2" />
+    <rect x="6" y="6.5" width="12" height="4" rx="1" />
+    <rect x="8" y="13.5" width="8" height="4" rx="1" />
+  </Icon>
+)
+
+export const AlignRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M19.5 3.5v17" />
+    <rect x="5.5" y="6.5" width="11" height="4" rx="1" />
+    <rect x="9.5" y="13.5" width="7" height="4" rx="1" />
+  </Icon>
+)
+
+export const AlignTopIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 4.5h17" />
+    <rect x="6.5" y="7.5" width="4" height="11" rx="1" />
+    <rect x="13.5" y="7.5" width="4" height="7" rx="1" />
+  </Icon>
+)
+
+export const AlignCenterVIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 12h17" strokeDasharray="2 2" />
+    <rect x="6.5" y="6" width="4" height="12" rx="1" />
+    <rect x="13.5" y="8" width="4" height="8" rx="1" />
+  </Icon>
+)
+
+export const AlignBottomIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M3.5 19.5h17" />
+    <rect x="6.5" y="5.5" width="4" height="11" rx="1" />
+    <rect x="13.5" y="9.5" width="4" height="7" rx="1" />
+  </Icon>
+)

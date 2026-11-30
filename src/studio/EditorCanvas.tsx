@@ -3,8 +3,15 @@ import {
   CenterIcon,
   CheckIcon,
   CropIcon,
+  FillIcon,
   FitIcon,
   GridIcon,
+  AlignBottomIcon,
+  AlignCenterHIcon,
+  AlignCenterVIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
+  AlignTopIcon,
   ImagePlusIcon,
   LockIcon,
   RestoreIcon,
@@ -31,9 +38,20 @@ import { formatBytes, type LoadedImage } from './imageFile'
  * Mouse, pen and touch all go through Pointer Events; two touch points pinch-zoom.
  */
 
-/** Fit mode follows the canvas size; free mode is whatever the user set (in canvas pixels). */
-type View = { mode: 'fit' } | Free
-type Free = { mode: 'free'; scale: number; x: number; y: number }
+/**
+ * Where the image sits, stored as intentions rather than pixels:
+ * - zoom: 'fit' (whole image visible), 'fill' (canvas fully covered) or a manual scale;
+ * - h / v: an alignment ('left' | 'center' | 'right', 'top' | 'center' | 'bottom') or a manual offset.
+ * They are resolved on every render against the current canvas and the VISIBLE (cropped) image,
+ * so alignment, fit and fill follow canvas-size and crop changes automatically.
+ */
+type HAlign = 'left' | 'center' | 'right'
+type VAlign = 'top' | 'center' | 'bottom'
+type View = { zoom: 'fit' | 'fill' | number; h: HAlign | number; v: VAlign | number }
+/** A resolved placement in canvas pixels: scale and the image centre's offset from the canvas centre. */
+type Free = { scale: number; x: number; y: number }
+
+const FITTED: View = { zoom: 'fit', h: 'center', v: 'center' }
 type Size = { w: number; h: number }
 type Dims = { width: number; height: number }
 
@@ -52,14 +70,26 @@ function displayScale(workspace: Size, canvas: Dims) {
   )
 }
 
-/** Image scale bounds, in canvas pixels per image pixel. `fit` shows the whole image inside the canvas. */
+/**
+ * Image scale bounds, in canvas pixels per image pixel.
+ * `fit` shows the whole image inside the canvas; `fill` covers the canvas completely.
+ */
 function limits(canvas: Dims, img: Dims) {
   const fit = Math.min(canvas.width / img.width, canvas.height / img.height)
-  return { fit, min: fit * 0.25, max: Math.max(fit * 8, 4) }
+  const fill = Math.max(canvas.width / img.width, canvas.height / img.height)
+  return { fit, fill, min: fit * 0.25, max: Math.max(fit * 8, fill * 2, 4) }
 }
 
+/** Turns the stored intentions into canvas pixels. One scale for both axes, so the image is never distorted. */
 function resolve(view: View, canvas: Dims, img: Dims): Free {
-  return view.mode === 'fit' ? { mode: 'free', scale: limits(canvas, img).fit, x: 0, y: 0 } : view
+  const { fit, fill } = limits(canvas, img)
+  const scale = view.zoom === 'fit' ? fit : view.zoom === 'fill' ? fill : view.zoom
+  // Offset of the image centre that puts its edge exactly on the canvas edge.
+  const edgeX = (canvas.width - img.width * scale) / 2
+  const edgeY = (canvas.height - img.height * scale) / 2
+  const x = view.h === 'left' ? -edgeX : view.h === 'right' ? edgeX : view.h === 'center' ? 0 : view.h
+  const y = view.v === 'top' ? -edgeY : view.v === 'bottom' ? edgeY : view.v === 'center' ? 0 : view.v
+  return { scale, x, y }
 }
 
 /** Keeps the zoom in range and at least `keep` canvas px of the image on the canvas. */
@@ -70,7 +100,7 @@ function constrain(v: Free, canvas: Dims, img: Dims, keep: number): Free {
   const halfH = (img.height * scale) / 2
   const limitX = Math.max(0, canvas.width / 2 + halfW - Math.min(keep, halfW * 2))
   const limitY = Math.max(0, canvas.height / 2 + halfH - Math.min(keep, halfH * 2))
-  return { mode: 'free', scale, x: clamp(v.x, -limitX, limitX), y: clamp(v.y, -limitY, limitY) }
+  return { scale, x: clamp(v.x, -limitX, limitX), y: clamp(v.y, -limitY, limitY) }
 }
 
 /** Zooms by `factor` keeping the canvas point (px, py), relative to the canvas centre, fixed. */
@@ -78,11 +108,12 @@ function zoomAbout(v: Free, factor: number, px: number, py: number, canvas: Dims
   const { min, max } = limits(canvas, img)
   const scale = clamp(v.scale * factor, min, max)
   const k = scale / v.scale
-  return constrain({ mode: 'free', scale, x: px - (px - v.x) * k, y: py - (py - v.y) * k }, canvas, img, keep)
+  return constrain({ scale, x: px - (px - v.x) * k, y: py - (py - v.y) * k }, canvas, img, keep)
 }
 
 type Point = { x: number; y: number }
-type Gesture = { base: Free; start: Point[] }
+/** `base` is where the image was when the gesture began; `baseView` keeps its zoom intention for plain drags. */
+type Gesture = { base: Free; baseView: View; start: Point[] }
 /** Crop mode state: the frame being edited and its ratio. `locked` is the enforced ratio, or null for free. */
 type Cropping = { draft: Rect; ratioId: CropRatioId; locked: number | null }
 
@@ -94,13 +125,37 @@ type EditorCanvasProps = {
   onReplace: () => void
 }
 
+const H_ALIGN: { to: HAlign; label: string; icon: ReactNode }[] = [
+  { to: 'left', label: '靠左對齊', icon: <AlignLeftIcon size={20} /> },
+  { to: 'center', label: '水平置中', icon: <AlignCenterHIcon size={20} /> },
+  { to: 'right', label: '靠右對齊', icon: <AlignRightIcon size={20} /> },
+]
+
+const V_ALIGN: { to: VAlign; label: string; icon: ReactNode }[] = [
+  { to: 'top', label: '靠上對齊', icon: <AlignTopIcon size={20} /> },
+  { to: 'center', label: '垂直置中', icon: <AlignCenterVIcon size={20} /> },
+  { to: 'bottom', label: '靠下對齊', icon: <AlignBottomIcon size={20} /> },
+]
+
+const H_TEXT: Record<HAlign, string> = { left: '靠左', center: '水平置中', right: '靠右' }
+const V_TEXT: Record<VAlign, string> = { top: '靠上', center: '垂直置中', bottom: '靠下' }
+
+/** Plain-language summary of the current placement, e.g. "填滿 · 靠左、垂直置中". */
+function describePlacement(view: View, percent: string) {
+  const zoom = view.zoom === 'fit' ? '符合' : view.zoom === 'fill' ? '填滿' : `縮放 ${percent}`
+  const h = typeof view.h === 'number' ? null : H_TEXT[view.h]
+  const v = typeof view.v === 'number' ? null : V_TEXT[view.v]
+  const where = h && v ? `${h}、${v}` : h ? `${h}、自訂垂直位置` : v ? `自訂水平位置、${v}` : '自訂位置'
+  return `${zoom} · ${where}`
+}
+
 export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: EditorCanvasProps) {
   const workspaceRef = useRef<HTMLDivElement>(null)
   const cropFrameRef = useRef<HTMLDivElement>(null)
   const cropButtonRef = useRef<HTMLButtonElement>(null)
   const mobileCropButtonRef = useRef<HTMLButtonElement>(null)
   const [workspace, setWorkspace] = useState<Size>({ w: 0, h: 0 })
-  const [view, setView] = useState<View>({ mode: 'fit' })
+  const [view, setView] = useState<View>(FITTED)
   const [dragging, setDragging] = useState(false)
 
   // Applied crop, in original image pixels. null = the whole image. The original file is never changed.
@@ -109,6 +164,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
   const [cropping, setCropping] = useState<Cropping | null>(null)
   const [guides, setGuides] = useState<GuideState>(NO_GUIDES)
   const [guidesOpen, setGuidesOpen] = useState(false) // mobile only: the guide toggles row
+  const [positionOpen, setPositionOpen] = useState(false) // mobile only: the position row
 
   // The part of the original that is placed on the canvas: the crop region, or the whole image.
   const source = useMemo<Dims>(
@@ -159,7 +215,8 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
       // ctrlKey is set for trackpad pinch, which sends small deltas.
       const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))
       const base = constrain(resolve(viewRef.current, canvasSize, source), canvasSize, source, keep)
-      const next = zoomAbout(base, factor, px, py, canvasSize, source, keep)
+      const z = zoomAbout(base, factor, px, py, canvasSize, source, keep)
+      const next: View = { zoom: z.scale, h: z.x, v: z.y }
       viewRef.current = next
       setView(next)
     }
@@ -177,7 +234,9 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
   }
 
   const beginGesture = () => {
-    gesture.current = pointers.current.size ? { base: current(), start: [...pointers.current.values()] } : null
+    gesture.current = pointers.current.size
+      ? { base: current(), baseView: viewRef.current, start: [...pointers.current.values()] }
+      : null
     setDragging(pointers.current.size > 0)
   }
 
@@ -198,12 +257,13 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (!pointers.current.has(e.pointerId) || !gesture.current) return
     pointers.current.set(e.pointerId, toCanvas(e))
-    const { base, start } = gesture.current
+    const { base, baseView, start } = gesture.current
     const now = [...pointers.current.values()]
 
     if (now.length === 1 && start.length === 1) {
-      const moved = { ...base, x: base.x + now[0].x - start[0].x, y: base.y + now[0].y - start[0].y }
-      commit(constrain(moved, canvasSize, source, keep))
+      // A plain drag keeps the zoom intention (fit / fill / manual) and makes the position manual.
+      const moved = constrain({ ...base, x: base.x + now[0].x - start[0].x, y: base.y + now[0].y - start[0].y }, canvasSize, source, keep)
+      commit({ ...baseView, h: moved.x, v: moved.y })
     } else if (now.length === 2 && start.length === 2) {
       const dist = (p: Point[]) => Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) || 1
       const mid = (p: Point[]) => ({ x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 })
@@ -211,7 +271,8 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
       const m1 = mid(now)
       // Zoom about where the fingers started, then follow the fingers' movement.
       const zoomed = zoomAbout(base, dist(now) / dist(start), m0.x, m0.y, canvasSize, source, keep)
-      commit(constrain({ ...zoomed, x: zoomed.x + m1.x - m0.x, y: zoomed.y + m1.y - m0.y }, canvasSize, source, keep))
+      const p = constrain({ ...zoomed, x: zoomed.x + m1.x - m0.x, y: zoomed.y + m1.y - m0.y }, canvasSize, source, keep)
+      commit({ zoom: p.scale, h: p.x, v: p.y })
     }
   }
 
@@ -221,16 +282,23 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
     beginGesture()
   }
 
-  const zoomBy = (factor: number) => commit(zoomAbout(current(), factor, 0, 0, canvasSize, source, keep))
-  const fit = () => commit({ mode: 'fit' })
-  const recenter = () => commit(constrain({ ...current(), x: 0, y: 0 }, canvasSize, source, keep))
+  const zoomBy = (factor: number) => {
+    const z = zoomAbout(current(), factor, 0, 0, canvasSize, source, keep)
+    commit({ zoom: z.scale, h: z.x, v: z.y })
+  }
+  /** FIT: whole visible image inside the canvas, centred. FILL: canvas fully covered, centred, overflow clipped. */
+  const fit = () => commit(FITTED)
+  const fill = () => commit({ zoom: 'fill', h: 'center', v: 'center' })
+  /** Alignment keeps the zoom and the other axis; only this axis snaps to the canvas edge or centre. */
+  const alignH = (to: HAlign) => commit({ ...viewRef.current, h: to })
+  const alignV = (to: VAlign) => commit({ ...viewRef.current, v: to })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (isCropping) return
     const step = (e.shiftKey ? KEY_PAN * 4 : KEY_PAN) / display
     const pan = (dx: number, dy: number) => {
-      const v = current()
-      commit(constrain({ ...v, x: v.x + dx, y: v.y + dy }, canvasSize, source, keep))
+      const v = constrain({ ...current(), x: current().x + dx, y: current().y + dy }, canvasSize, source, keep)
+      commit({ ...viewRef.current, h: v.x, v: v.y })
     }
     const actions: Record<string, () => void> = {
       ArrowLeft: () => pan(-step, 0),
@@ -258,6 +326,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
 
   const startCrop = () => {
     setGuidesOpen(false)
+    setPositionOpen(false)
     setCropping({ draft: crop ?? fullRect(image), ratioId: 'free', locked: null })
   }
 
@@ -271,7 +340,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
     const next = roundRect(cropping.draft, image)
     setCrop(isFullRect(next, image) ? null : next)
     setCropping(null)
-    commit({ mode: 'fit' }) // show the new region fitted to the canvas
+    commit(FITTED) // show the new region fitted to the canvas
     focusCropButton()
   }
 
@@ -280,7 +349,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
   /** Back to the original composition: no crop, image fitted to the canvas. */
   const restoreOriginal = () => {
     setCrop(null)
-    commit({ mode: 'fit' })
+    commit(FITTED)
   }
 
   const chooseRatio = (id: CropRatioId) =>
@@ -300,6 +369,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
   // Zoom is shown relative to the output: 100% means one image pixel per canvas pixel.
   const percent = `${Math.round(v.scale * 100)}%`
   const sizeText = `${canvasSize.width} × ${canvasSize.height} px`
+  const placementText = describePlacement(view, percent)
   const draftText = cropping ? `${Math.round(cropping.draft.width)} × ${Math.round(cropping.draft.height)} px` : ''
   const lockedLabel = cropping?.locked
     ? (CROP_RATIOS.find((r) => r.id === cropping.ratioId && r.ratio)?.label ?? `${cropping.locked.toFixed(2)}:1`)
@@ -388,11 +458,8 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
           <section
             className="studio-panel__section studio-panel__file"
             data-cropped={crop ? true : undefined}
-            aria-labelledby="panel-image-title"
+            aria-label="圖片"
           >
-            <h2 id="panel-image-title" className="t-label">
-              圖片
-            </h2>
             <p className="studio-panel__name" title={image.file.name}>
               {image.file.name}
             </p>
@@ -400,8 +467,11 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
               {image.format} · {image.width} × {image.height} px · {formatBytes(image.file.size)}
             </p>
             {crop && (
-              <p className="studio-panel__meta studio-panel__crop-info">
-                已裁切 {crop.width} × {crop.height} px（原圖不變）
+              <p
+                className="studio-panel__meta studio-panel__crop-info"
+                title={`已裁切為 ${crop.width} × ${crop.height} px，原始圖片保留不變`}
+              >
+                已裁切 {crop.width} × {crop.height} px · 原圖不變
               </p>
             )}
             <div className="studio-panel__row">
@@ -430,13 +500,91 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
           </section>
         )}
 
+        {/* Image position: fit / fill, then horizontal and vertical alignment. On mobile it opens from the toolbar. */}
+        {!cropping && (
+          <section
+            id="position-section"
+            className="studio-panel__section studio-position"
+            data-open={positionOpen || undefined}
+            aria-labelledby="position-title"
+          >
+            <div className="studio-position__head">
+              <h2 id="position-title" className="t-label">
+                位置
+              </h2>
+              <p className="position-status" title="目前的圖片位置">
+                {placementText}
+              </p>
+            </div>
+
+            <div className="fit-fill" role="group" aria-label="縮放方式">
+              <button
+                type="button"
+                className="fit-fill__btn"
+                aria-pressed={view.zoom === 'fit'}
+                aria-label="符合：完整顯示圖片，畫布可能留白"
+                onClick={fit}
+              >
+                <FitIcon size={20} />
+                <span className="fit-fill__text">
+                  <span className="fit-fill__name">符合</span>
+                  <span className="fit-fill__hint">完整可見・可能留白</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className="fit-fill__btn"
+                aria-pressed={view.zoom === 'fill'}
+                aria-label="填滿：鋪滿畫布，超出畫布的部分不顯示"
+                onClick={fill}
+              >
+                <FillIcon size={20} />
+                <span className="fit-fill__text">
+                  <span className="fit-fill__name">填滿</span>
+                  <span className="fit-fill__hint">沒有留白・邊緣超出</span>
+                </span>
+              </button>
+            </div>
+
+            <div className="align-groups">
+              <div className="align-group" role="group" aria-label="水平對齊">
+                {H_ALIGN.map((a) => (
+                  <button
+                    key={a.to}
+                    type="button"
+                    className="align-btn"
+                    aria-pressed={view.h === a.to}
+                    aria-label={a.label}
+                    title={a.label}
+                    onClick={() => alignH(a.to)}
+                  >
+                    {a.icon}
+                  </button>
+                ))}
+              </div>
+              <div className="align-group" role="group" aria-label="垂直對齊">
+                {V_ALIGN.map((a) => (
+                  <button
+                    key={a.to}
+                    type="button"
+                    className="align-btn"
+                    aria-pressed={view.v === a.to}
+                    aria-label={a.label}
+                    title={a.label}
+                    onClick={() => alignV(a.to)}
+                  >
+                    {a.icon}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* On mobile this group is the single toolbar row under the canvas. */}
         {!cropping && (
           <div className="studio-tools">
-            <section className="studio-panel__section studio-panel__view" aria-labelledby="panel-zoom-title">
-              <h2 id="panel-zoom-title" className="t-label">
-                圖片縮放
-              </h2>
+            <section className="studio-panel__section studio-panel__view" aria-label="圖片縮放">
               <div className="studio-zoom">
                 <button
                   type="button"
@@ -462,26 +610,24 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
                   <ZoomInIcon size={20} />
                 </button>
               </div>
-              <div className="studio-view-actions">
-                <button type="button" className="tool-btn tool-btn--labelled" aria-label="符合畫布" title="符合畫布" onClick={fit}>
-                  <FitIcon size={20} />
-                  <span className="tool-btn__text">符合畫布</span>
-                </button>
-                <button
-                  type="button"
-                  className="tool-btn tool-btn--labelled"
-                  aria-label="重設位置"
-                  title="重設位置（置中）"
-                  onClick={recenter}
-                >
-                  <CenterIcon size={20} />
-                  <span className="tool-btn__text">重設位置</span>
-                </button>
-              </div>
             </section>
 
             {/* Mobile only: crop and guides live in the toolbar; on desktop they have their own panel sections. */}
             <div className="studio-tools__mobile">
+              <button
+                type="button"
+                className="tool-btn"
+                aria-label="位置與符合／填滿"
+                title="位置"
+                aria-expanded={positionOpen}
+                aria-controls="position-section"
+                onClick={() => {
+                  setPositionOpen((o) => !o)
+                  setGuidesOpen(false)
+                }}
+              >
+                <CenterIcon size={20} />
+              </button>
               <button
                 ref={mobileCropButtonRef}
                 type="button"
@@ -499,7 +645,10 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
                 title="參考線"
                 aria-expanded={guidesOpen}
                 aria-controls="guides-section"
-                onClick={() => setGuidesOpen((o) => !o)}
+                onClick={() => {
+                  setGuidesOpen((o) => !o)
+                  setPositionOpen(false)
+                }}
               >
                 <GridIcon size={20} />
               </button>
