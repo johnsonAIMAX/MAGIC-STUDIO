@@ -1,0 +1,21 @@
+.brand-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.brand-logo svg {
+  margin-bottom: var(--space-5);
+}
+
+.brand-logo__wordmark {
+  color: var(--color-text);
+}
+
+.brand-logo__rule {
+  width: 2.5rem;
+  height: 1px;
+  margin: var(--space-4) 0 var(--space-3);
+  background: var(--color-border-strong);
+}

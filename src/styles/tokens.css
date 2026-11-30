@@ -1,0 +1,86 @@
+/*
+ * MAGIC STUDIO — primitive design tokens
+ * Raw values live here only. Components use the semantic tokens in themes.css.
+ */
+:root {
+  /* ---- Brand palette: light-ground values ---- */
+  --palette-cream-50: #fbf8f2;
+  --palette-cream-100: #f4efe5;
+  --palette-cream-200: #ebe3d5;
+  --palette-cream-300: #ddd2c0;
+
+  --palette-sage-300: #bcc7b5;
+  --palette-sage-400: #a8b5a0;
+  --palette-sage-600: #6f7d67;
+
+  --palette-rose-300: #e3bfbe;
+  --palette-rose-400: #d6a6a5;
+  --palette-rose-600: #a5706f;
+
+  --palette-terracotta-300: #d9a285;
+  --palette-terracotta-400: #c58e70;
+  --palette-terracotta-600: #9e6145;
+  --palette-terracotta-700: #8a5239;
+
+  --palette-coffee-500: #736659; /* muted warm gray, 4.8:1 on cream */
+  --palette-coffee-700: #65594f;
+  --palette-coffee-800: #4e4239; /* primary text, 8.6:1 on cream */
+
+  /* ---- Brand palette: dark-ground values ---- */
+  --palette-charcoal-900: #1c1e1d;
+  --palette-charcoal-850: #222624;
+  --palette-greygreen-800: #2a302d;
+  --palette-greygreen-700: #343b37;
+  --palette-greygreen-600: #444c47;
+
+  --palette-ivory-100: #efe7da;
+  --palette-ivory-300: #bdb2a3;
+
+  --palette-sage-dk: #9fae97;
+  --palette-rose-dk: #cf9f9e;
+  --palette-terracotta-dk: #d9a285;
+  --palette-terracotta-dk-hover: #e4b49a;
+
+  --palette-white-warm: #fffbf5;
+
+  /* ---- Typography ---- */
+  --font-serif: "Cormorant Garamond", "Iowan Old Style", "Palatino Linotype", Palatino,
+    "Book Antiqua", Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang TC", "Noto Sans TC",
+    "Microsoft JhengHei", "Heiti TC", "Source Han Sans TC", sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --text-2xl: clamp(1.5rem, 1.25rem + 1vw, 2rem);
+  --text-wordmark: clamp(2rem, 1.4rem + 2.6vw, 3.5rem);
+
+  --leading-tight: 1.2;
+  --leading-normal: 1.6;
+  --leading-relaxed: 1.85; /* Traditional Chinese reads better with generous leading */
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* ---- Space, radius, motion ---- */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+
+  --duration-fast: 150ms;
+  --duration-theme: 300ms;
+  --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
