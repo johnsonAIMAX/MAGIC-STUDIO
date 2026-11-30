@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'r
 import { AlertIcon, ArrowLeftIcon, CloseIcon, ImagePlusIcon } from '../components/icons'
 import { FEATURES } from '../features'
 import { href } from '../router'
+import { CanvasSizeControl } from '../studio/CanvasSizeControl'
+import { useCanvasSize } from '../studio/canvasSize'
 import { EditorCanvas } from '../studio/EditorCanvas'
 import { ACCEPT_ATTRIBUTE, MAX_FILE_BYTES, formatBytes, readImageFile, type LoadedImage } from '../studio/imageFile'
 import './StudioPage.css'
@@ -12,6 +14,8 @@ export function StudioPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [dragOver, setDragOver] = useState(false)
+  // Lives here, not in the canvas, so the chosen size survives replacing the image.
+  const canvasSize = useCanvasSize()
   const alive = useRef(true)
 
   // Release the previous object URL whenever the image is replaced, and on leaving the page.
@@ -95,7 +99,13 @@ export function StudioPage() {
       {image ? (
         <div className="studio-workspace">
           {/* key: a new image starts fitted, with fresh gesture state. */}
-          <EditorCanvas key={image.url} image={image} onReplace={openPicker} />
+          <EditorCanvas
+            key={image.url}
+            image={image}
+            canvasSize={canvasSize.size}
+            sizeControl={<CanvasSizeControl state={canvasSize} />}
+            onReplace={openPicker}
+          />
         </div>
       ) : (
         <section
