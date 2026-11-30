@@ -38,6 +38,11 @@
   --color-disabled-text: var(--palette-rose-muted);
   --color-scrim: rgb(85 67 77 / 0.32);
 
+  /* Overlays drawn on top of photos (guides, crop frame): a light line with a dark halo reads on any image. */
+  --color-guide: rgb(255 255 255 / 0.85);
+  --color-guide-shadow: rgb(30 20 26 / 0.55);
+  --color-crop-scrim: rgb(30 22 27 / 0.55);
+
   --shadow-sm: 0 1px 2px rgb(85 67 77 / 0.06), 0 1px 1px rgb(85 67 77 / 0.04);
   --shadow-md: 0 6px 18px -6px rgb(85 67 77 / 0.16), 0 2px 4px rgb(85 67 77 / 0.05);
   --shadow-lg: 0 24px 48px -16px rgb(85 67 77 / 0.22);
@@ -74,6 +79,10 @@
   --color-disabled-bg: var(--palette-night-700);
   --color-disabled-text: var(--palette-night-muted);
   --color-scrim: rgb(20 12 17 / 0.6);
+
+  --color-guide: rgb(255 255 255 / 0.85);
+  --color-guide-shadow: rgb(20 12 17 / 0.6);
+  --color-crop-scrim: rgb(20 12 17 / 0.62);
 
   --shadow-sm: 0 1px 2px rgb(20 12 17 / 0.35);
   --shadow-md: 0 8px 20px -8px rgb(20 12 17 / 0.55), 0 2px 4px rgb(20 12 17 / 0.3);

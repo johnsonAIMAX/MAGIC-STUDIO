@@ -1,6 +1,22 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
-import { CenterIcon, FitIcon, ImagePlusIcon, ZoomInIcon, ZoomOutIcon } from '../components/icons'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import {
+  CenterIcon,
+  CheckIcon,
+  CropIcon,
+  FitIcon,
+  GridIcon,
+  ImagePlusIcon,
+  LockIcon,
+  RestoreIcon,
+  UnlockIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from '../components/icons'
 import { ratioLabel, type CanvasSize } from './canvasSize'
+import { CROP_RATIOS, fullRect, isFullRect, rectForRatio, roundRect, type CropRatioId, type Rect } from './crop'
+import { CropOverlay } from './CropOverlay'
+import { GuideToggles, GuidesOverlay } from './Guides'
+import { NO_GUIDES, type GuideKey, type GuideState } from './guideSettings'
 import { formatBytes, type LoadedImage } from './imageFile'
 
 /*
@@ -67,6 +83,8 @@ function zoomAbout(v: Free, factor: number, px: number, py: number, canvas: Dims
 
 type Point = { x: number; y: number }
 type Gesture = { base: Free; start: Point[] }
+/** Crop mode state: the frame being edited and its ratio. `locked` is the enforced ratio, or null for free. */
+type Cropping = { draft: Rect; ratioId: CropRatioId; locked: number | null }
 
 type EditorCanvasProps = {
   image: LoadedImage
@@ -78,9 +96,25 @@ type EditorCanvasProps = {
 
 export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: EditorCanvasProps) {
   const workspaceRef = useRef<HTMLDivElement>(null)
+  const cropFrameRef = useRef<HTMLDivElement>(null)
+  const cropButtonRef = useRef<HTMLButtonElement>(null)
+  const mobileCropButtonRef = useRef<HTMLButtonElement>(null)
   const [workspace, setWorkspace] = useState<Size>({ w: 0, h: 0 })
   const [view, setView] = useState<View>({ mode: 'fit' })
   const [dragging, setDragging] = useState(false)
+
+  // Applied crop, in original image pixels. null = the whole image. The original file is never changed.
+  const [crop, setCrop] = useState<Rect | null>(null)
+  // While crop mode is open: the frame being edited and its ratio setting. Nothing applies until 套用.
+  const [cropping, setCropping] = useState<Cropping | null>(null)
+  const [guides, setGuides] = useState<GuideState>(NO_GUIDES)
+  const [guidesOpen, setGuidesOpen] = useState(false) // mobile only: the guide toggles row
+
+  // The part of the original that is placed on the canvas: the crop region, or the whole image.
+  const source = useMemo<Dims>(
+    () => (crop ? { width: crop.width, height: crop.height } : { width: image.width, height: image.height }),
+    [crop, image.width, image.height],
+  )
 
   // Latest view for gestures that span many events between renders.
   const viewRef = useRef<View>(view)
@@ -95,7 +129,7 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
     viewRef.current = next
     setView(next)
   }
-  const current = () => constrain(resolve(viewRef.current, canvasSize, image), canvasSize, image, keep)
+  const current = () => constrain(resolve(viewRef.current, canvasSize, source), canvasSize, source, keep)
 
   // Track the workspace size; the canvas re-scales to fit it, and fit mode re-fits the image.
   useEffect(() => {
@@ -106,25 +140,32 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
     return () => ro.disconnect()
   }, [])
 
+  // Crop mode opens with keyboard focus on the frame, ready for arrow keys.
+  const isCropping = cropping !== null
+  useEffect(() => {
+    if (isCropping) cropFrameRef.current?.focus({ preventScroll: true })
+  }, [isCropping])
+
   // Wheel / trackpad zoom. Registered natively so preventDefault can stop the page from scrolling.
   useEffect(() => {
     const el = workspaceRef.current
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
+      if (isCropping) return // the crop view is fixed; the wheel only must not scroll the page
       const rect = el.getBoundingClientRect()
       const px = (e.clientX - rect.left - rect.width / 2) / display
       const py = (e.clientY - rect.top - rect.height / 2) / display
       // ctrlKey is set for trackpad pinch, which sends small deltas.
       const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))
-      const base = constrain(resolve(viewRef.current, canvasSize, image), canvasSize, image, keep)
-      const next = zoomAbout(base, factor, px, py, canvasSize, image, keep)
+      const base = constrain(resolve(viewRef.current, canvasSize, source), canvasSize, source, keep)
+      const next = zoomAbout(base, factor, px, py, canvasSize, source, keep)
       viewRef.current = next
       setView(next)
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [image, canvasSize, display, keep])
+  }, [source, canvasSize, display, keep, isCropping])
 
   /** Pointer position in canvas pixels, relative to the canvas centre (which is the workspace centre). */
   const toCanvas = (e: PointerEvent): Point => {
@@ -140,7 +181,9 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
     setDragging(pointers.current.size > 0)
   }
 
+  // Canvas drag and pinch. In crop mode the crop frame owns the pointer instead.
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (isCropping) return
     if (e.pointerType === 'mouse' && e.button !== 0) return
     if (pointers.current.size >= 2) return
     try {
@@ -160,15 +203,15 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
 
     if (now.length === 1 && start.length === 1) {
       const moved = { ...base, x: base.x + now[0].x - start[0].x, y: base.y + now[0].y - start[0].y }
-      commit(constrain(moved, canvasSize, image, keep))
+      commit(constrain(moved, canvasSize, source, keep))
     } else if (now.length === 2 && start.length === 2) {
       const dist = (p: Point[]) => Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) || 1
       const mid = (p: Point[]) => ({ x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 })
       const m0 = mid(start)
       const m1 = mid(now)
       // Zoom about where the fingers started, then follow the fingers' movement.
-      const zoomed = zoomAbout(base, dist(now) / dist(start), m0.x, m0.y, canvasSize, image, keep)
-      commit(constrain({ ...zoomed, x: zoomed.x + m1.x - m0.x, y: zoomed.y + m1.y - m0.y }, canvasSize, image, keep))
+      const zoomed = zoomAbout(base, dist(now) / dist(start), m0.x, m0.y, canvasSize, source, keep)
+      commit(constrain({ ...zoomed, x: zoomed.x + m1.x - m0.x, y: zoomed.y + m1.y - m0.y }, canvasSize, source, keep))
     }
   }
 
@@ -178,15 +221,16 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
     beginGesture()
   }
 
-  const zoomBy = (factor: number) => commit(zoomAbout(current(), factor, 0, 0, canvasSize, image, keep))
+  const zoomBy = (factor: number) => commit(zoomAbout(current(), factor, 0, 0, canvasSize, source, keep))
   const fit = () => commit({ mode: 'fit' })
-  const recenter = () => commit(constrain({ ...current(), x: 0, y: 0 }, canvasSize, image, keep))
+  const recenter = () => commit(constrain({ ...current(), x: 0, y: 0 }, canvasSize, source, keep))
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (isCropping) return
     const step = (e.shiftKey ? KEY_PAN * 4 : KEY_PAN) / display
     const pan = (dx: number, dy: number) => {
       const v = current()
-      commit(constrain({ ...v, x: v.x + dx, y: v.y + dy }, canvasSize, image, keep))
+      commit(constrain({ ...v, x: v.x + dx, y: v.y + dy }, canvasSize, source, keep))
     }
     const actions: Record<string, () => void> = {
       ArrowLeft: () => pan(-step, 0),
@@ -205,16 +249,61 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
     }
   }
 
-  const v = constrain(resolve(view, canvasSize, image), canvasSize, image, keep)
-  const { min, max } = limits(canvasSize, image)
+  // ---- Crop mode ----
+  // Return focus to whichever 裁切 button is on screen (side panel on desktop, toolbar on mobile).
+  const focusCropButton = () =>
+    requestAnimationFrame(() =>
+      [cropButtonRef.current, mobileCropButtonRef.current].find((el) => el && el.offsetParent !== null)?.focus(),
+    )
+
+  const startCrop = () => {
+    setGuidesOpen(false)
+    setCropping({ draft: crop ?? fullRect(image), ratioId: 'free', locked: null })
+  }
+
+  const cancelCrop = () => {
+    setCropping(null)
+    focusCropButton()
+  }
+
+  const applyCrop = () => {
+    if (!cropping) return
+    const next = roundRect(cropping.draft, image)
+    setCrop(isFullRect(next, image) ? null : next)
+    setCropping(null)
+    commit({ mode: 'fit' }) // show the new region fitted to the canvas
+    focusCropButton()
+  }
+
+  const resetDraft = () => setCropping((c) => c && { draft: fullRect(image), ratioId: 'free', locked: null })
+
+  /** Back to the original composition: no crop, image fitted to the canvas. */
+  const restoreOriginal = () => {
+    setCrop(null)
+    commit({ mode: 'fit' })
+  }
+
+  const chooseRatio = (id: CropRatioId) =>
+    setCropping((c) => {
+      if (!c) return c
+      const ratio = CROP_RATIOS.find((r) => r.id === id)?.ratio ?? null
+      return ratio ? { draft: rectForRatio(image, ratio), ratioId: id, locked: ratio } : { ...c, ratioId: 'free', locked: null }
+    })
+
+  const toggleLock = () =>
+    setCropping((c) => c && (c.locked ? { ...c, ratioId: 'free', locked: null } : { ...c, locked: c.draft.width / c.draft.height }))
+
+  const toggleGuide = (key: GuideKey) => setGuides((g) => ({ ...g, [key]: !g[key] }))
+
+  const v = constrain(resolve(view, canvasSize, source), canvasSize, source, keep)
+  const { min, max } = limits(canvasSize, source)
   // Zoom is shown relative to the output: 100% means one image pixel per canvas pixel.
   const percent = `${Math.round(v.scale * 100)}%`
-  const imageStyle = {
-    width: image.width,
-    height: image.height,
-    transform: `translate(-50%, -50%) translate(${v.x * display}px, ${v.y * display}px) scale(${v.scale * display})`,
-  }
   const sizeText = `${canvasSize.width} × ${canvasSize.height} px`
+  const draftText = cropping ? `${Math.round(cropping.draft.width)} × ${Math.round(cropping.draft.height)} px` : ''
+  const lockedLabel = cropping?.locked
+    ? (CROP_RATIOS.find((r) => r.id === cropping.ratioId && r.ratio)?.label ?? `${cropping.locked.toFixed(2)}:1`)
+    : null
 
   return (
     <>
@@ -222,10 +311,11 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
         ref={workspaceRef}
         className="studio-canvas"
         data-dragging={dragging || undefined}
-        tabIndex={0}
+        data-cropping={isCropping || undefined}
+        tabIndex={isCropping ? -1 : 0}
         role="group"
         aria-roledescription="編輯畫布"
-        aria-label={`編輯畫布 ${sizeText}，圖片縮放 ${percent}`}
+        aria-label={isCropping ? `裁切模式，原始圖片 ${image.width} × ${image.height} px` : `編輯畫布 ${sizeText}，圖片縮放 ${percent}`}
         aria-describedby="canvas-help"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -234,20 +324,55 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
         onLostPointerCapture={onPointerEnd}
         onKeyDown={onKeyDown}
       >
-        {ready && (
+        {ready && cropping && (
+          <>
+            <CropOverlay
+              src={image.url}
+              image={image}
+              rect={cropping.draft}
+              ratio={cropping.locked}
+              workspace={workspace}
+              guides={guides}
+              frameRef={cropFrameRef}
+              onChange={(draft) => setCropping((c) => c && { ...c, draft })}
+              onApply={applyCrop}
+              onCancel={cancelCrop}
+            />
+            <span className="studio-canvas__badge" aria-hidden="true">
+              裁切 {draftText}
+            </span>
+          </>
+        )}
+
+        {ready && !cropping && (
           <>
             {/* Anything outside the canvas is clipped from view only; the image itself is never cropped. */}
             <div
               className="studio-artboard"
               style={{ width: canvasSize.width * display, height: canvasSize.height * display }}
             >
-              <img
+              {/* The crop is a window onto the untouched original: a clipping box, no re-encoding. */}
+              <div
                 className="studio-canvas__image"
-                src={image.url}
-                alt={`匯入的圖片：${image.file.name}`}
-                draggable={false}
-                style={imageStyle}
-              />
+                style={{
+                  width: source.width,
+                  height: source.height,
+                  transform: `translate(-50%, -50%) translate(${v.x * display}px, ${v.y * display}px) scale(${v.scale * display})`,
+                }}
+              >
+                <img
+                  className="studio-canvas__source"
+                  src={image.url}
+                  alt={`匯入的圖片：${image.file.name}${crop ? '（已裁切）' : ''}`}
+                  draggable={false}
+                  style={{
+                    width: image.width,
+                    height: image.height,
+                    transform: crop ? `translate(${-crop.x}px, ${-crop.y}px)` : undefined,
+                  }}
+                />
+              </div>
+              <GuidesOverlay guides={guides} />
             </div>
             <span className="studio-canvas__badge" aria-hidden="true">
               {sizeText} · {ratioLabel(canvasSize)}
@@ -256,95 +381,225 @@ export function EditorCanvas({ image, canvasSize, sizeControl, onReplace }: Edit
         )}
       </div>
 
-      <aside className="studio-panel" aria-label="編輯工具">
-        {sizeControl}
+      <aside className="studio-panel" data-mode={isCropping ? 'crop' : 'edit'} aria-label="編輯工具">
+        {!cropping && sizeControl}
 
-        <section className="studio-panel__section studio-panel__file" aria-labelledby="panel-image-title">
-          <h2 id="panel-image-title" className="t-label">
-            圖片
-          </h2>
-          <p className="studio-panel__name" title={image.file.name}>
-            {image.file.name}
-          </p>
-          <p className="studio-panel__meta">
-            {image.format} · {image.width} × {image.height} px · {formatBytes(image.file.size)}
-          </p>
-          <p className="studio-panel__meta">原始圖片不會被裁切或修改。</p>
-        </section>
-
-        {/* On mobile this group is the single toolbar row under the canvas. */}
-        <div className="studio-tools">
-          <section className="studio-panel__section studio-panel__view" aria-labelledby="panel-zoom-title">
-            <h2 id="panel-zoom-title" className="t-label">
-              圖片縮放
+        {!cropping && (
+          <section
+            className="studio-panel__section studio-panel__file"
+            data-cropped={crop ? true : undefined}
+            aria-labelledby="panel-image-title"
+          >
+            <h2 id="panel-image-title" className="t-label">
+              圖片
             </h2>
-            <div className="studio-zoom">
+            <p className="studio-panel__name" title={image.file.name}>
+              {image.file.name}
+            </p>
+            <p className="studio-panel__meta">
+              {image.format} · {image.width} × {image.height} px · {formatBytes(image.file.size)}
+            </p>
+            {crop && (
+              <p className="studio-panel__meta studio-panel__crop-info">
+                已裁切 {crop.width} × {crop.height} px（原圖不變）
+              </p>
+            )}
+            <div className="studio-panel__row">
               <button
-                type="button"
-                className="tool-btn"
-                aria-label="縮小"
-                title="縮小"
-                onClick={() => zoomBy(1 / ZOOM_STEP)}
-                disabled={v.scale <= min + 1e-6}
-              >
-                <ZoomOutIcon size={20} />
-              </button>
-              <output className="studio-zoom__value" aria-label="圖片相對於畫布的縮放" title="100% = 圖片原始像素">
-                {percent}
-              </output>
-              <button
-                type="button"
-                className="tool-btn"
-                aria-label="放大"
-                title="放大"
-                onClick={() => zoomBy(ZOOM_STEP)}
-                disabled={v.scale >= max - 1e-6}
-              >
-                <ZoomInIcon size={20} />
-              </button>
-            </div>
-            <div className="studio-view-actions">
-              <button
+                ref={cropButtonRef}
                 type="button"
                 className="tool-btn tool-btn--labelled"
-                aria-label="符合畫布"
-                title="符合畫布"
-                onClick={fit}
+                aria-label="裁切圖片"
+                onClick={startCrop}
               >
-                <FitIcon size={20} />
-                <span className="tool-btn__text">符合畫布</span>
+                <CropIcon size={20} />
+                <span className="tool-btn__text">裁切</span>
               </button>
               <button
                 type="button"
                 className="tool-btn tool-btn--labelled"
-                aria-label="重設位置"
-                title="重設位置（置中）"
-                onClick={recenter}
+                aria-label="還原原始構圖"
+                title="取消裁切並重新符合畫布"
+                onClick={restoreOriginal}
+                disabled={!crop}
               >
-                <CenterIcon size={20} />
-                <span className="tool-btn__text">重設位置</span>
+                <RestoreIcon size={20} />
+                <span className="tool-btn__text">還原</span>
               </button>
             </div>
           </section>
+        )}
 
-          <button
-            type="button"
-            className="tool-btn tool-btn--labelled studio-panel__replace"
-            aria-label="更換圖片"
-            title="更換圖片"
-            onClick={onReplace}
-          >
-            <ImagePlusIcon size={20} />
-            <span className="tool-btn__text">更換圖片</span>
-          </button>
-        </div>
+        {/* On mobile this group is the single toolbar row under the canvas. */}
+        {!cropping && (
+          <div className="studio-tools">
+            <section className="studio-panel__section studio-panel__view" aria-labelledby="panel-zoom-title">
+              <h2 id="panel-zoom-title" className="t-label">
+                圖片縮放
+              </h2>
+              <div className="studio-zoom">
+                <button
+                  type="button"
+                  className="tool-btn"
+                  aria-label="縮小"
+                  title="縮小"
+                  onClick={() => zoomBy(1 / ZOOM_STEP)}
+                  disabled={v.scale <= min + 1e-6}
+                >
+                  <ZoomOutIcon size={20} />
+                </button>
+                <output className="studio-zoom__value" aria-label="圖片相對於畫布的縮放" title="100% = 圖片原始像素">
+                  {percent}
+                </output>
+                <button
+                  type="button"
+                  className="tool-btn"
+                  aria-label="放大"
+                  title="放大"
+                  onClick={() => zoomBy(ZOOM_STEP)}
+                  disabled={v.scale >= max - 1e-6}
+                >
+                  <ZoomInIcon size={20} />
+                </button>
+              </div>
+              <div className="studio-view-actions">
+                <button type="button" className="tool-btn tool-btn--labelled" aria-label="符合畫布" title="符合畫布" onClick={fit}>
+                  <FitIcon size={20} />
+                  <span className="tool-btn__text">符合畫布</span>
+                </button>
+                <button
+                  type="button"
+                  className="tool-btn tool-btn--labelled"
+                  aria-label="重設位置"
+                  title="重設位置（置中）"
+                  onClick={recenter}
+                >
+                  <CenterIcon size={20} />
+                  <span className="tool-btn__text">重設位置</span>
+                </button>
+              </div>
+            </section>
 
-        <section className="studio-panel__section studio-panel__hint" aria-labelledby="panel-help-title">
-          <h2 id="panel-help-title" className="t-label">
-            操作方式
+            {/* Mobile only: crop and guides live in the toolbar; on desktop they have their own panel sections. */}
+            <div className="studio-tools__mobile">
+              <button
+                ref={mobileCropButtonRef}
+                type="button"
+                className="tool-btn"
+                aria-label="裁切圖片"
+                title="裁切"
+                onClick={startCrop}
+              >
+                <CropIcon size={20} />
+              </button>
+              <button
+                type="button"
+                className="tool-btn"
+                aria-label="參考線"
+                title="參考線"
+                aria-expanded={guidesOpen}
+                aria-controls="guides-section"
+                onClick={() => setGuidesOpen((o) => !o)}
+              >
+                <GridIcon size={20} />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="tool-btn tool-btn--labelled studio-panel__replace"
+              aria-label="更換圖片"
+              title="更換圖片"
+              onClick={onReplace}
+            >
+              <ImagePlusIcon size={20} />
+              <span className="tool-btn__text">更換圖片</span>
+            </button>
+          </div>
+        )}
+
+        {cropping && (
+          <section className="crop-options" aria-labelledby="crop-title">
+            <h2 id="crop-title" className="t-label">
+              裁切比例
+            </h2>
+            <div className="crop-ratios" role="radiogroup" aria-label="裁切比例">
+              {CROP_RATIOS.map((r) => (
+                <label key={r.id} className="size-chip crop-chip" data-checked={cropping.ratioId === r.id || undefined}>
+                  <input
+                    type="radio"
+                    name="crop-ratio"
+                    className="visually-hidden"
+                    checked={cropping.ratioId === r.id}
+                    onChange={() => chooseRatio(r.id)}
+                  />
+                  <span className="size-chip__ratio">{r.label}</span>
+                </label>
+              ))}
+              <button
+                type="button"
+                className="tool-btn crop-lock"
+                aria-pressed={cropping.locked !== null}
+                aria-label={cropping.locked ? '解除比例鎖定' : '鎖定目前比例'}
+                title={cropping.locked ? '解除比例鎖定' : '鎖定目前比例'}
+                onClick={toggleLock}
+              >
+                {cropping.locked ? <LockIcon size={20} /> : <UnlockIcon size={20} />}
+                <span className="tool-btn__text">{cropping.locked ? '比例已鎖定' : '鎖定目前比例'}</span>
+              </button>
+            </div>
+            <p className="crop-status">
+              {draftText}
+              {lockedLabel ? ` · 比例已鎖定 ${lockedLabel}` : ' · 自由比例'}
+            </p>
+          </section>
+        )}
+
+        {cropping && (
+          <div className="crop-actions">
+            <button
+              type="button"
+              className="tool-btn crop-actions__guides"
+              aria-label="參考線"
+              title="參考線"
+              aria-expanded={guidesOpen}
+              aria-controls="guides-section"
+              onClick={() => setGuidesOpen((o) => !o)}
+            >
+              <GridIcon size={20} />
+            </button>
+            <button type="button" className="btn btn-secondary crop-actions__reset" onClick={resetDraft}>
+              <RestoreIcon size={18} />
+              重設
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={cancelCrop}>
+              取消
+            </button>
+            <button type="button" className="btn btn-primary crop-actions__apply" onClick={applyCrop}>
+              <CheckIcon size={18} />
+              套用
+            </button>
+          </div>
+        )}
+
+        <section
+          id="guides-section"
+          className="studio-panel__section studio-guides"
+          data-open={guidesOpen || undefined}
+          aria-labelledby="guides-title"
+        >
+          <h2 id="guides-title" className="t-label">
+            參考線
           </h2>
-          <p id="canvas-help">拖曳移動圖片，滾輪或雙指縮放；選取畫布後可用方向鍵、+ / −、0（符合畫布）。</p>
+          <GuideToggles guides={guides} onToggle={toggleGuide} />
         </section>
+
+        <p id="canvas-help" className="visually-hidden">
+          拖曳移動圖片，滾輪或雙指縮放；選取畫布後可用方向鍵移動、+ / − 縮放、0 符合畫布。
+        </p>
+        <p id="crop-help" className="visually-hidden">
+          拖曳裁切框可移動，拖曳四個角可調整大小。方向鍵移動、+ / − 縮放裁切框，Enter 套用，Esc 取消。
+        </p>
       </aside>
     </>
   )

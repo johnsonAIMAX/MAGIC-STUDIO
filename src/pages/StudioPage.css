@@ -546,12 +546,13 @@
   /* Size: current width × height and ratio, then compact ratio chips. */
   .size-summary {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px var(--space-2);
   }
 
   .size-summary__dims {
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
     font-weight: var(--weight-semibold);
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.02em;
@@ -635,5 +636,504 @@
 
   .studio-panel__replace {
     justify-content: center;
+  }
+}
+
+/* ==== Chapter 02-B-2: crop and composition guides ==== */
+
+/* Applied crop: a clipping window onto the untouched original. */
+.studio-canvas__image {
+  overflow: hidden;
+}
+
+.studio-canvas__source {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.studio-canvas[data-cropping] {
+  cursor: default;
+}
+
+/* ---- Composition guides: never take the pointer ---- */
+.guides {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.guide {
+  position: absolute;
+  background: var(--color-guide);
+  box-shadow: 0 0 0 0.5px var(--color-guide-shadow);
+}
+
+.guide--v {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-0.5px);
+}
+
+.guide--h {
+  left: 0;
+  right: 0;
+  height: 1px;
+  transform: translateY(-0.5px);
+}
+
+/* Centre lines are dashed so they read differently from the thirds. */
+.guide--centre.guide--v {
+  background: repeating-linear-gradient(to bottom, var(--color-guide) 0 6px, transparent 6px 11px);
+}
+
+.guide--centre.guide--h {
+  background: repeating-linear-gradient(to right, var(--color-guide) 0 6px, transparent 6px 11px);
+}
+
+.guide-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+}
+
+.guide-crosshair::before,
+.guide-crosshair::after {
+  content: "";
+  position: absolute;
+  background: var(--color-guide);
+  box-shadow: 0 0 0 0.5px var(--color-guide-shadow);
+}
+
+.guide-crosshair::before {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1.5px;
+  transform: translateX(-50%);
+}
+
+.guide-crosshair::after {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1.5px;
+  transform: translateY(-50%);
+}
+
+/* ---- Crop mode ---- */
+.crop-layer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+.crop-layer__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
+.crop-scrim {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.crop-scrim__hole {
+  position: absolute;
+  box-shadow: 0 0 0 100vmax var(--color-crop-scrim);
+}
+
+.crop-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--color-guide);
+  box-shadow:
+    0 0 0 0.5px var(--color-guide-shadow),
+    inset 0 0 0 0.5px var(--color-guide-shadow);
+  cursor: move;
+  touch-action: none;
+}
+
+.crop-frame:focus-visible {
+  outline: 2px dashed var(--color-guide);
+  outline-offset: -7px;
+}
+
+.crop-frame[data-active] {
+  border-width: 2px;
+}
+
+/* 44 × 44 touch target centred on each corner; the visible L-shaped mark sits inside it. */
+.crop-handle {
+  position: absolute;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  touch-action: none;
+}
+
+.crop-handle--nw {
+  top: -22px;
+  left: -22px;
+  cursor: nwse-resize;
+}
+.crop-handle--ne {
+  top: -22px;
+  right: -22px;
+  cursor: nesw-resize;
+}
+.crop-handle--sw {
+  bottom: -22px;
+  left: -22px;
+  cursor: nesw-resize;
+}
+.crop-handle--se {
+  bottom: -22px;
+  right: -22px;
+  cursor: nwse-resize;
+}
+
+.crop-handle::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 0 solid var(--color-guide);
+  filter: drop-shadow(0 0 1px var(--color-guide-shadow));
+}
+
+.crop-handle--nw::before {
+  top: 19px;
+  left: 19px;
+  border-top-width: 3.5px;
+  border-left-width: 3.5px;
+}
+.crop-handle--ne::before {
+  top: 19px;
+  right: 19px;
+  border-top-width: 3.5px;
+  border-right-width: 3.5px;
+}
+.crop-handle--sw::before {
+  bottom: 19px;
+  left: 19px;
+  border-bottom-width: 3.5px;
+  border-left-width: 3.5px;
+}
+.crop-handle--se::before {
+  bottom: 19px;
+  right: 19px;
+  border-bottom-width: 3.5px;
+  border-right-width: 3.5px;
+}
+
+/* The corner being dragged grows slightly, so it is clear what is moving. */
+.crop-frame[data-active="nw"] .crop-handle--nw::before,
+.crop-frame[data-active="ne"] .crop-handle--ne::before,
+.crop-frame[data-active="sw"] .crop-handle--sw::before,
+.crop-frame[data-active="se"] .crop-handle--se::before {
+  width: 22px;
+  height: 22px;
+}
+
+.crop-frame__size {
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  z-index: 3;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-text) 85%, transparent);
+  color: var(--color-bg);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* ---- Panel parts ---- */
+.studio-panel__row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.studio-panel__row .tool-btn {
+  flex: 1;
+}
+
+.studio-tools__mobile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Crop options: ratio chips + lock (above the canvas on mobile). */
+.crop-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.crop-ratios {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) 44px;
+  gap: 6px;
+}
+
+.crop-chip {
+  min-height: 44px;
+}
+
+.crop-lock {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.crop-lock[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent-soft) 16%, var(--color-surface));
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.crop-status {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* Crop actions (under the canvas on mobile). */
+.crop-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.crop-actions .btn {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  letter-spacing: 0.04em;
+}
+
+.crop-actions__guides {
+  flex: none;
+  border: 1px solid var(--color-border);
+}
+
+/* Guide toggles. */
+.guide-toggles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.guide-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+.guide-toggle > svg {
+  color: var(--color-text-secondary);
+}
+
+.guide-toggle:hover {
+  border-color: var(--color-border-strong);
+}
+
+.guide-toggle[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent-soft) 16%, var(--color-surface));
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.guide-toggle[aria-pressed="true"] > svg {
+  color: var(--color-accent);
+}
+
+/* ---- Mobile placement (the panel is display: contents here) ---- */
+@media (max-width: 1023px) {
+  .studio-head__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  /* Replace lives in the title row on mobile. */
+  .studio-panel__replace {
+    display: none;
+  }
+
+  /* Tighter toolbar so zoom, fit, recentre, crop and guides fit one row at 375px. */
+  .studio-tools {
+    padding: var(--space-1);
+  }
+
+  .studio-panel__view {
+    gap: var(--space-1);
+  }
+
+  .studio-zoom__value {
+    min-width: 40px;
+  }
+
+  .crop-options {
+    order: 1;
+  }
+  .crop-options h2 {
+    display: none;
+  }
+  .crop-actions {
+    order: 3;
+  }
+
+  /* After a crop, a one-line note with 還原 appears under the toolbar. */
+  .studio-panel__file[data-cropped] {
+    order: 4;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .studio-panel__file[data-cropped] > :not(.studio-panel__crop-info):not(.studio-panel__row),
+  .studio-panel__file[data-cropped] .studio-panel__row > :first-child {
+    display: none;
+  }
+
+  .studio-panel__crop-info {
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+  }
+
+  .studio-guides {
+    order: 5;
+    display: none;
+  }
+
+  .studio-guides[data-open] {
+    display: block;
+  }
+
+  .studio-guides h2 {
+    display: none;
+  }
+
+  /* Extra rows below the canvas take their space from the canvas, not the page. */
+  .studio-workspace:has(.studio-guides[data-open]) .studio-canvas,
+  .studio-workspace:has(.studio-panel__file[data-cropped]) .studio-canvas {
+    height: clamp(260px, calc(100vh - 430px), 720px);
+    height: clamp(260px, calc(100dvh - 430px), 720px);
+  }
+
+  .studio-workspace:has(.studio-guides[data-open]):has(.studio-panel__file[data-cropped]) .studio-canvas {
+    height: clamp(240px, calc(100vh - 490px), 720px);
+    height: clamp(240px, calc(100dvh - 490px), 720px);
+  }
+}
+
+/* ---- Desktop: everything in the side panel ---- */
+@media (min-width: 1024px) {
+  .studio-head__replace,
+  .studio-tools__mobile,
+  .crop-actions__guides {
+    display: none;
+  }
+
+  .studio-panel__replace {
+    display: inline-flex;
+  }
+
+  .studio-guides {
+    display: flex;
+  }
+
+  .crop-options h2 {
+    display: block;
+  }
+
+  .crop-ratios {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .crop-lock {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    padding: 0 var(--space-4);
+  }
+
+  .crop-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .crop-actions__apply {
+    grid-column: 1 / -1;
+  }
+
+  /* Guides: one row of four (icon above label), so the edit panel needs no scrolling at 1280 × 860. */
+  .guide-toggles {
+    gap: 5px;
+  }
+
+  .studio-panel {
+    gap: var(--space-3);
+  }
+
+  /* Fit and recentre side by side, to keep the panel short. */
+  .studio-view-actions {
+    flex-direction: row;
+  }
+
+  .studio-view-actions .tool-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 0 var(--space-2);
+  }
+}
+
+@media (min-width: 1024px) {
+  .studio-panel__crop-info {
+    font-size: var(--text-xs);
+    white-space: nowrap;
   }
 }

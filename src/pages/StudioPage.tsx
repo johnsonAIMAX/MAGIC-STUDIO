@@ -73,7 +73,21 @@ export function StudioPage() {
           <ArrowLeftIcon size={18} />
           返回首頁
         </a>
-        <h1 className="studio-head__title">{FEATURES.studio.title}</h1>
+        <div className="studio-head__row">
+          <h1 className="studio-head__title">{FEATURES.studio.title}</h1>
+          {/* Mobile only: keeps the toolbar under the canvas short. Desktop has it in the side panel. */}
+          {image && (
+            <button
+              type="button"
+              className="tool-btn studio-head__replace"
+              aria-label="更換圖片"
+              title="更換圖片"
+              onClick={openPicker}
+            >
+              <ImagePlusIcon size={20} />
+            </button>
+          )}
+        </div>
       </div>
 
       <input
