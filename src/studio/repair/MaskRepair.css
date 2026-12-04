@@ -1,0 +1,306 @@
+/* Manual mask repair. Mobile-first: tools above the photo, settings and Apply / Cancel below. */
+
+.studio-canvas[data-repairing] {
+  cursor: default;
+}
+
+.repair-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  outline-offset: -3px;
+  cursor: crosshair;
+}
+
+.repair-stage[data-tool="pan"] {
+  cursor: grab;
+}
+
+.repair-photo {
+  position: absolute;
+  outline: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-elevated);
+  background-image: conic-gradient(var(--color-border) 25%, transparent 0 50%, var(--color-border) 0 75%, transparent 0);
+  background-size: 18px 18px;
+}
+
+.repair-photo__canvas,
+.repair-photo__original {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* At high zoom show real pixels, so edges can be judged exactly. */
+.repair-photo[data-pixelated] .repair-photo__canvas,
+.repair-photo[data-pixelated] .repair-photo__original {
+  image-rendering: pixelated;
+}
+
+/* The applied crop, for orientation. Repair always works on the whole photo. */
+.repair-photo__crop {
+  position: absolute;
+  border: 1px dashed var(--color-guide);
+  box-shadow: 0 0 0 1px var(--color-guide-shadow);
+  pointer-events: none;
+}
+
+.brush-cursor {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1.5px var(--color-guide-shadow),
+    inset 0 0 0 1.5px var(--color-guide-shadow);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.brush-cursor[data-tool="keep"] {
+  background: rgb(30 144 255 / 0.16);
+}
+
+.brush-cursor[data-tool="remove"] {
+  background: rgb(255 32 140 / 0.16);
+}
+
+/* The inner ring marks the fully-strength core (hardness). */
+.brush-cursor__core {
+  border: 1px dashed #fff;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 1px var(--color-guide-shadow));
+}
+
+.repair-message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-elevated);
+  font-size: var(--text-sm);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.repair-float {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-md);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  cursor: default;
+}
+
+.repair-float__zoom {
+  min-width: 44px;
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.repair-compare {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.repair-compare[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+}
+
+/* ---- Panel parts ---- */
+.repair-tools,
+.repair-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.repair-tools h2,
+.repair-tools__hint,
+.repair-status {
+  display: none;
+}
+
+.repair-tools__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.repair-tool {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.repair-tool > svg {
+  flex: none;
+  color: var(--color-accent);
+}
+
+.repair-tool[data-checked] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font-weight: var(--weight-semibold);
+}
+
+.repair-tool[data-checked] > svg {
+  color: inherit;
+}
+
+.repair-tool:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.repair-slider {
+  display: grid;
+  grid-template-columns: 2.5em minmax(0, 1fr) 3em;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-size: var(--text-sm);
+}
+
+.repair-slider input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.repair-slider output {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.repair-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.repair-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.repair-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.repair-legend i {
+  width: 12px;
+  height: 12px;
+  margin-left: 6px;
+  border-radius: 3px;
+  background: rgb(30 144 255);
+}
+
+.repair-legend i[data-kind="remove"] {
+  background: rgb(255 32 140);
+}
+
+.repair-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.repair-actions .btn {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  .repair-tools {
+    order: 1;
+  }
+  .repair-settings {
+    order: 3;
+    gap: 0;
+  }
+  .repair-actions {
+    order: 4;
+  }
+  .studio-workspace:has(.repair-stage) .studio-canvas {
+    height: clamp(300px, calc(100vh - 472px), 720px);
+    height: clamp(300px, calc(100dvh - 472px), 720px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .repair-tools h2,
+  .repair-tools__hint,
+  .repair-status {
+    display: block;
+  }
+
+  .repair-tools__list {
+    grid-template-columns: 1fr;
+  }
+
+  .repair-tool {
+    justify-content: flex-start;
+    padding: 0 var(--space-4);
+  }
+
+  .repair-tools__hint,
+  .repair-status {
+    color: var(--color-text-secondary);
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+  }
+}

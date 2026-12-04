@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEv
 import { AlertIcon, ArrowLeftIcon, CloseIcon, ImagePlusIcon } from '../components/icons'
 import { FEATURES } from '../features'
 import { href } from '../router'
+import { disposeBackgroundRemoval } from '../studio/bgremoval/client'
 import { CanvasSizeControl } from '../studio/CanvasSizeControl'
 import { sizeOf, useCanvasSizeControl } from '../studio/canvasSize'
 import { EditorCanvas } from '../studio/EditorCanvas'
@@ -29,6 +30,42 @@ export function StudioPage() {
   const canvasSize = useCanvasSizeControl(project.canvas, (canvas, options) => commit({ canvas }, options))
   // The canvas renders its undo / redo buttons into the title row through this slot.
   const [historySlot, setHistorySlot] = useState<HTMLDivElement | null>(null)
+
+  // Derived image assets (AI cutouts). The history stores only their ids; the images live here, each
+  // behind one object URL. The original photo is never replaced or modified.
+  const assets = useRef(new Map<string, { url: string; width: number; height: number }>())
+  // What rendering needs (id → URL). Entries for released assets are never looked up again.
+  const [assetUrls, setAssetUrls] = useState<Record<string, string>>({})
+  const addCutout = useCallback((blob: Blob, width: number, height: number) => {
+    const id = `cutout-${crypto.randomUUID()}`
+    const url = URL.createObjectURL(blob)
+    assets.current.set(id, { url, width, height })
+    setAssetUrls((urls) => ({ ...urls, [id]: url }))
+    return id
+  }, [])
+
+  // Release cutouts that no undo / redo state refers to any more
+  // (redo branch discarded by a new edit, history limit reached, new image imported).
+  useEffect(() => {
+    const referenced = new Set(history.entries.map((e) => e.cutout))
+    for (const [id, asset] of assets.current) {
+      if (!referenced.has(id)) {
+        URL.revokeObjectURL(asset.url)
+        assets.current.delete(id)
+      }
+    }
+  }, [history.entries])
+
+  // Leaving the studio: release every cutout and the AI worker (model session and its memory).
+  useEffect(() => {
+    const registry = assets.current
+    return () => {
+      for (const asset of registry.values()) URL.revokeObjectURL(asset.url)
+      registry.clear()
+      disposeBackgroundRemoval()
+    }
+  }, [])
+  const cutoutUrl = project.cutout ? assetUrls[project.cutout] : undefined
   const alive = useRef(true)
 
   // Release the previous object URL whenever the image is replaced, and on leaving the page.
@@ -138,6 +175,9 @@ export function StudioPage() {
             canvasSize={sizeOf(project.canvas)}
             crop={project.crop}
             view={project.view}
+            displayUrl={cutoutUrl ?? image.url}
+            cutoutActive={cutoutUrl !== undefined}
+            onAddCutout={addCutout}
             history={history}
             historySlot={historySlot}
             onCommit={commit}

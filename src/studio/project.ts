@@ -27,8 +27,13 @@ export type ProjectState = {
   crop: Rect | null
   /** Image placement on the canvas. */
   view: View
+  /**
+   * Derived transparent cutout (AI background removal), as an asset id; null = the original photo.
+   * Only the id is stored: the cutout image itself lives in the studio's asset registry.
+   */
+  cutout: string | null
 }
 
 export const INITIAL_CANVAS: CanvasValue = { choice: 'square', custom: null }
 
-export const freshProject = (canvas: CanvasValue = INITIAL_CANVAS): ProjectState => ({ canvas, crop: null, view: FITTED })
+export const freshProject = (canvas: CanvasValue = INITIAL_CANVAS): ProjectState => ({ canvas, crop: null, view: FITTED, cutout: null })

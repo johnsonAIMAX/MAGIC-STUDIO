@@ -238,3 +238,30 @@ export const RedoIcon = (p: IconProps) => (
     <path d="M19.5 12h-10a5 5 0 0 0 0 10h2" />
   </Icon>
 )
+
+export const SparklesIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M10 3.5c.6 3.6 2.4 5.4 6 6-3.6.6-5.4 2.4-6 6-.6-3.6-2.4-5.4-6-6 3.6-.6 5.4-2.4 6-6Z" />
+    <path d="M18 14c.3 1.7 1.1 2.5 2.8 2.8-1.7.3-2.5 1.1-2.8 2.8-.3-1.7-1.1-2.5-2.8-2.8 1.7-.3 2.5-1.1 2.8-2.8Z" />
+  </Icon>
+)
+
+export const BrushIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M14.5 4.5 19.5 9.5 11 18H6v-5z" />
+    <path d="M6 18c0 1.5-1 2.5-3 2.5 0-1 .5-1.500 1-2.5" />
+  </Icon>
+)
+
+export const EraserIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="m13.5 4.5 6 6-8 8h-4l-4-4z" />
+    <path d="m8.500 9.5 6 6M11 20h9.500" />
+  </Icon>
+)
+
+export const HandIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M8 12V6a1.500 1.500 0 0 1 3 0v5m0-1V4.500a1.500 1.500 0 0 1 3 0V10m0-3.500a1.500 1.500 0 0 1 3 0V12m0-2a1.500 1.500 0 0 1 3 0v4c0 4-2.500 6.500-6 6.500-3 0-4.500-1.500-6.500-4.500L4 13.500a1.500 1.500 0 0 1 2.500-1.500L8 14" />
+  </Icon>
+)

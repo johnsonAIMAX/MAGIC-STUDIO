@@ -84,6 +84,8 @@ export type History<T> = {
   canRedo: boolean
   undoCount: number
   redoCount: number
+  /** Every state still reachable by undo / redo (oldest first). Used to release resources no state refers to. */
+  entries: readonly T[]
   set: (next: T | ((prev: T) => T), options?: SetOptions) => void
   undo: () => void
   redo: () => void
@@ -117,6 +119,7 @@ export function useHistory<T>(
       canRedo: state.future.length > 0,
       undoCount: state.past.length,
       redoCount: state.future.length,
+      entries: [...state.past, state.present, ...state.future],
       set,
       undo,
       redo,

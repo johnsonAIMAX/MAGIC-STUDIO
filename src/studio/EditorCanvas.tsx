@@ -8,6 +8,7 @@ import {
   FitIcon,
   GridIcon,
   AlignBottomIcon,
+  BrushIcon,
   AlignCenterHIcon,
   AlignCenterVIcon,
   AlignLeftIcon,
@@ -23,6 +24,10 @@ import {
   ZoomOutIcon,
 } from '../components/icons'
 import { ratioLabel, type CanvasSize } from './canvasSize'
+import { BackgroundRemovalButton, BackgroundRemovalOverlay } from './BackgroundRemoval'
+import { useBackgroundRemoval } from './useBackgroundRemoval'
+import { MaskRepairPanel, MaskRepairStage } from './repair/MaskRepair'
+import { useMaskRepair } from './repair/useMaskRepair'
 import { CROP_RATIOS, fullRect, isFullRect, rectForRatio, roundRect, type CropRatioId, type Rect } from './crop'
 import { CropOverlay } from './CropOverlay'
 import { GuideToggles, GuidesOverlay } from './Guides'
@@ -131,6 +136,12 @@ type EditorCanvasProps = {
   crop: Rect | null
   /** Image placement (project state). */
   view: View
+  /** What to draw: the AI cutout when one is applied, otherwise the original photo. */
+  displayUrl: string
+  /** Whether an AI cutout is currently applied. */
+  cutoutActive: boolean
+  /** Registers a new cutout as a derived asset and returns its id. */
+  onAddCutout: (blob: Blob, width: number, height: number) => string
   /** The studio's project history, for the undo / redo controls. */
   history: HistoryControls
   /** Where to render the undo / redo controls (the studio title row). */
@@ -180,6 +191,9 @@ export function EditorCanvas({
   canvasSize,
   crop,
   view,
+  displayUrl,
+  cutoutActive,
+  onAddCutout,
   history,
   historySlot,
   onCommit,
@@ -206,6 +220,46 @@ export function EditorCanvas({
   // Preview of an in-progress crop-frame drag or resize.
   const [liveDraft, setLiveDraft] = useState<Rect | null>(null)
   const [guides, setGuides] = useState<GuideState>(NO_GUIDES)
+
+  // AI background removal. Always computed from the original file; applying it records ONE history
+  // entry that points at the new cutout asset, so undo returns to the original photo.
+  const ai = useBackgroundRemoval(image.file, (result) => {
+    const id = onAddCutout(result.blob, result.width, result.height)
+    onCommit({ cutout: id })
+  })
+  const removeCutout = () => onCommit({ cutout: null })
+
+  // Manual mask repair of the applied cutout. Apply records the repaired image as ONE new derived
+  // asset (no inference); undo goes back to the previous cutout, and further back to the original.
+  const repairButtons = useRef(new Set<HTMLButtonElement>())
+  const repair = useMaskRepair({
+    originalFile: image.file,
+    onApply: (blob, width, height) => onCommit({ cutout: onAddCutout(blob, width, height) }),
+    onExit: () => requestAnimationFrame(() => [...repairButtons.current].find((b) => b.isConnected && b.offsetParent !== null)?.focus()),
+  })
+  const isRepairing = repair.active
+  const startRepair = () => {
+    setGuidesOpen(false)
+    setPositionOpen(false)
+    repair.start(displayUrl)
+  }
+  const repairButton = (className: string) =>
+    cutoutActive && (
+      <button
+        ref={(el) => {
+          if (el) repairButtons.current.add(el)
+        }}
+        type="button"
+        className={`ai-trigger ai-trigger--remove ${className}`}
+        aria-label="手動修補去背邊緣"
+        title="手動修補：用筆刷找回或移除"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={startRepair}
+      >
+        <BrushIcon size={18} />
+        <span className="ai-trigger__text">修補</span>
+      </button>
+    )
   const [guidesOpen, setGuidesOpen] = useState(false) // mobile only: the guide toggles row
   const [positionOpen, setPositionOpen] = useState(false) // mobile only: the position row
 
@@ -263,7 +317,7 @@ export function EditorCanvas({
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
-      if (isCropping) return // the crop view is fixed; the wheel only must not scroll the page
+      if (isCropping || isRepairing) return // these views handle (or ignore) the wheel themselves
       const rect = el.getBoundingClientRect()
       const px = (e.clientX - rect.left - rect.width / 2) / display
       const py = (e.clientY - rect.top - rect.height / 2) / display
@@ -277,7 +331,7 @@ export function EditorCanvas({
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, [source, canvasSize, display, keep, isCropping, onCommit])
+  }, [source, canvasSize, display, keep, isCropping, isRepairing, onCommit])
 
   /** Pointer position in canvas pixels, relative to the canvas centre (which is the workspace centre). */
   const toCanvas = (e: PointerEvent): Point => {
@@ -297,7 +351,7 @@ export function EditorCanvas({
 
   // Canvas drag and pinch. In crop mode the crop frame owns the pointer instead.
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (isCropping) return
+    if (isCropping || isRepairing) return
     if (e.pointerType === 'mouse' && e.button !== 0) return
     if (pointers.current.size >= 2) return
     try {
@@ -356,7 +410,7 @@ export function EditorCanvas({
   const alignV = (to: VAlign) => commitView({ ...shown(), v: to })
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (isCropping) return
+    if (isCropping || isRepairing) return
     const step = (e.shiftKey ? KEY_PAN * 4 : KEY_PAN) / display
     const pan = (dx: number, dy: number) => {
       const v = constrain({ ...current(), x: current().x + dx, y: current().y + dy }, canvasSize, source, keep)
@@ -432,7 +486,8 @@ export function EditorCanvas({
   const toggleGuide = (key: GuideKey) => setGuides((g) => ({ ...g, [key]: !g[key] }))
 
   // ---- Undo / redo ----
-  const activeHistory: HistoryControls = isCropping ? cropHistory : history
+  const activeHistory: HistoryControls = isRepairing ? repair.history : isCropping ? cropHistory : history
+  const historyScope = isRepairing ? '筆刷' : isCropping ? '裁切框調整' : ''
 
   const runUndo = () => {
     if (!activeHistory.canUndo) return
@@ -463,7 +518,7 @@ export function EditorCanvas({
       const isZ = key === 'z' || e.code === 'KeyZ'
       const isY = key === 'y' || e.code === 'KeyY'
       if (!isZ && !isY) return
-      if (pointers.current.size) return
+      if (pointers.current.size || repair.stroking) return
       const redo = isY || e.shiftKey
       if (redo ? !activeHistory.canRedo : !activeHistory.canUndo) return
       e.preventDefault()
@@ -488,15 +543,15 @@ export function EditorCanvas({
     : null
 
   const historyControls = (
-    <div className="history-controls" role="group" aria-label={isCropping ? '裁切框的復原與重做' : '復原與重做'}>
+    <div className="history-controls" role="group" aria-label="復原與重做">
       <button
         ref={undoRef}
         type="button"
         className="tool-btn tool-btn--labelled history-btn"
-        aria-label={isCropping ? '復原裁切框調整' : '復原'}
+        aria-label={`復原${historyScope}`}
         aria-keyshortcuts="Control+Z Meta+Z"
         title="復原（Ctrl+Z）"
-        disabled={!activeHistory.canUndo}
+        disabled={!activeHistory.canUndo || repair.stroking}
         onClick={runUndo}
       >
         <UndoIcon size={20} />
@@ -506,10 +561,10 @@ export function EditorCanvas({
         ref={redoRef}
         type="button"
         className="tool-btn tool-btn--labelled history-btn"
-        aria-label={isCropping ? '重做裁切框調整' : '重做'}
+        aria-label={`重做${historyScope}`}
         aria-keyshortcuts="Control+Shift+Z Control+Y Meta+Shift+Z"
         title="重做（Ctrl+Shift+Z 或 Ctrl+Y）"
-        disabled={!activeHistory.canRedo}
+        disabled={!activeHistory.canRedo || repair.stroking}
         onClick={runRedo}
       >
         <RedoIcon size={20} />
@@ -520,13 +575,32 @@ export function EditorCanvas({
 
   return (
     <>
-      {historySlot && createPortal(historyControls, historySlot)}
+      {historySlot &&
+        createPortal(
+          <>
+            {!cropping && !isRepairing && (
+              <>
+                {repairButton('ai-trigger--title')}
+                <BackgroundRemovalButton
+                  ai={ai}
+                  cutoutActive={cutoutActive}
+                  disabled={false}
+                  onRemoveCutout={removeCutout}
+                  className="ai-trigger--title"
+                />
+              </>
+            )}
+            {historyControls}
+          </>,
+          historySlot,
+        )}
       <div
         ref={workspaceRef}
         className="studio-canvas"
         data-dragging={dragging || undefined}
         data-cropping={isCropping || undefined}
-        tabIndex={isCropping ? -1 : 0}
+        data-repairing={isRepairing || undefined}
+        tabIndex={isCropping || isRepairing ? -1 : 0}
         role="group"
         aria-roledescription="編輯畫布"
         aria-label={isCropping ? `裁切模式，原始圖片 ${image.width} × ${image.height} px` : `編輯畫布 ${sizeText}，圖片縮放 ${percent}`}
@@ -541,7 +615,7 @@ export function EditorCanvas({
         {ready && cropping && (
           <>
             <CropOverlay
-              src={image.url}
+              src={displayUrl}
               image={image}
               rect={draftRect ?? cropping.draft}
               ratio={cropping.locked}
@@ -562,7 +636,9 @@ export function EditorCanvas({
           </>
         )}
 
-        {ready && !cropping && (
+        {isRepairing && <MaskRepairStage repair={repair} image={image} crop={crop} />}
+
+        {ready && !cropping && !isRepairing && (
           <>
             {/* Anything outside the canvas is clipped from view only; the image itself is never cropped. */}
             <div
@@ -580,7 +656,7 @@ export function EditorCanvas({
               >
                 <img
                   className="studio-canvas__source"
-                  src={image.url}
+                  src={displayUrl}
                   alt={`匯入的圖片：${image.file.name}${crop ? '（已裁切）' : ''}`}
                   draggable={false}
                   style={{
@@ -597,9 +673,19 @@ export function EditorCanvas({
             </span>
           </>
         )}
+        {ready && !cropping && !isRepairing && (
+          <div className="ai-floating">
+            {repairButton('')}
+            <BackgroundRemovalButton ai={ai} cutoutActive={cutoutActive} disabled={false} onRemoveCutout={removeCutout} />
+          </div>
+        )}
+        <BackgroundRemovalOverlay ai={ai} originalSize={image} />
       </div>
 
-      <aside className="studio-panel" data-mode={isCropping ? 'crop' : 'edit'} aria-label="編輯工具">
+      <aside className="studio-panel" data-mode={isRepairing ? 'repair' : isCropping ? 'crop' : 'edit'} aria-label="編輯工具">
+        {isRepairing && <MaskRepairPanel repair={repair} />}
+        {!isRepairing && (
+          <>
         {!cropping && sizeControl}
 
         {!cropping && (
@@ -614,12 +700,10 @@ export function EditorCanvas({
             <p className="studio-panel__meta">
               {image.format} · {image.width} × {image.height} px · {formatBytes(image.file.size)}
             </p>
-            {crop && (
-              <p
-                className="studio-panel__meta studio-panel__crop-info"
-                title={`已裁切為 ${crop.width} × ${crop.height} px，原始圖片保留不變`}
-              >
-                已裁切 {crop.width} × {crop.height} px · 原圖不變
+            {(crop || cutoutActive) && (
+              <p className="studio-panel__meta studio-panel__crop-info" title="原始圖片保留不變">
+                {[cutoutActive && '已 AI 去背', crop && `已裁切 ${crop.width} × ${crop.height} px`].filter(Boolean).join(' · ')} ·
+                原圖不變
               </p>
             )}
             <div className="studio-panel__row">
@@ -897,6 +981,8 @@ export function EditorCanvas({
         <p id="crop-help" className="visually-hidden">
           拖曳裁切框可移動，拖曳四個角可調整大小。方向鍵移動、+ / − 縮放裁切框，Enter 套用，Esc 取消。
         </p>
+          </>
+        )}
       </aside>
     </>
   )

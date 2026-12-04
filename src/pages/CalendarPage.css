@@ -1,0 +1,615 @@
+/* Calendar page. Mobile-first; classes are prefixed so nothing else is affected. */
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--page-gutter) var(--space-6);
+}
+
+.calendar__head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.calendar__title {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+}
+
+/* ---- Picker ---- */
+.cal-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.cal-picker__row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.cal-picker__step {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.cal-picker__step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cal-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-field__input {
+  height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base); /* 16px keeps iOS from zooming in on focus */
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-field__input--year {
+  width: 5rem;
+  text-align: center;
+}
+
+.cal-field__input[aria-invalid="true"] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.cal-field__unit {
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.cal-picker__today {
+  min-height: 44px;
+  margin-left: auto;
+}
+
+.cal-picker__error {
+  flex-basis: 100%;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.cal-picker__error:empty {
+  display: none;
+}
+
+/* ---- Month sheet ---- */
+.calendar__sheet {
+  /* Narrow sides keep each day at least 44px wide on a 375px phone. */
+  padding: var(--space-4) var(--space-1) var(--space-2);
+}
+
+.calendar__month {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.calendar__year {
+  color: var(--color-text-secondary);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+  letter-spacing: 0.08em;
+}
+
+.calendar__month-name {
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.08em;
+}
+
+.cal-grid {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  table-layout: fixed;
+}
+
+.cal-grid th {
+  padding: var(--space-1) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.cal-grid th[data-weekend] {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.cal-grid td {
+  height: 56px;
+  padding: 0;
+  text-align: center;
+  vertical-align: top;
+}
+
+.cal-grid td[data-outside] {
+  padding-top: 5px;
+  color: var(--color-text-secondary);
+}
+
+.cal-grid td[data-outside] .cal-grid__day {
+  opacity: 0.55;
+}
+
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 56px;
+  padding: 4px 0 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cal-day:hover {
+  border-color: var(--color-border-strong);
+}
+
+/* Statuses differ in words, fill and pattern, never in colour alone. */
+.cal-day[data-status="full"],
+.cal-swatch[data-status="full"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent-soft) 34%, var(--color-surface));
+}
+
+.cal-day[data-status="closed"],
+.cal-swatch[data-status="closed"] {
+  border-style: dashed;
+  border-color: var(--color-border-strong);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-surface-sunken) 0 6px,
+    color-mix(in srgb, var(--color-text) 9%, var(--color-surface-sunken)) 6px 8px
+  );
+}
+
+.cal-day[data-today] {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+
+.cal-day[data-range-start] {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.cal-day:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cal-grid__day {
+  display: block;
+  font-size: var(--text-base);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-day__note {
+  min-height: 1.25em;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* ---- Title row and marking tools ---- */
+.calendar__title-row {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.calendar__history {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.cal-history {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.cal-history:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.calendar__work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cal-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.cal-brushes,
+.cal-brushes__list,
+.cal-weekly {
+  display: flex;
+  gap: 6px;
+}
+
+.cal-brushes__list {
+  flex: 3;
+}
+
+.cal-chip {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cal-chip[data-checked],
+.cal-chip[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-text-on-accent);
+  font-weight: var(--weight-semibold);
+}
+
+.cal-chip:has(input:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.cal-swatch {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--color-surface);
+}
+
+.cal-weekly {
+  gap: 3px;
+}
+
+.cal-weekly__day {
+  min-width: 0;
+  padding: 0;
+}
+
+.cal-tools__hint,
+.cal-summary {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.cal-summary {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Announcement and copy previous month ---- */
+.cal-announce__input {
+  width: 100%;
+  min-height: 76px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-base); /* 16px keeps iOS from zooming in on focus */
+  line-height: var(--leading-normal);
+  resize: vertical;
+}
+
+.cal-announce__input[data-over] {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.cal-announce__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.cal-announce__count {
+  flex: none;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-announce__count[data-over],
+.cal-announce__warning {
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+}
+
+.cal-tools--copy {
+  position: relative;
+}
+
+.cal-copy__button {
+  flex: none;
+  width: 100%;
+}
+
+.cal-copy__button[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cal-copy__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+
+.cal-copy__actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---- Poster preview ---- */
+.cal-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.cal-preview__choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.cal-preview__choice .cal-chip {
+  flex: 0 1 auto;
+  min-width: 88px;
+  padding: 0 var(--space-3);
+}
+
+.cal-theme-dot {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+}
+
+.cal-preview__size {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-preview__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  text-align: center;
+}
+
+.cal-preview__notes:empty {
+  display: none;
+}
+
+.cal-preview__warning {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+}
+
+.cal-preview__frame {
+  width: 100%;
+}
+
+.cal-preview__frame svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 8px 28px var(--color-scrim);
+}
+
+/* ---- Export ---- */
+.cal-export {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: center;
+}
+
+.cal-export__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.cal-export__go {
+  min-width: 160px;
+}
+
+.cal-export__go[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cal-export__result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.cal-export__image {
+  display: block;
+  max-width: min(240px, 100%);
+  max-height: 320px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  /* Long-press to save must keep working. */
+  -webkit-touch-callout: default;
+  user-select: auto;
+}
+
+.cal-export__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.calendar__note {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  text-align: center;
+}
+
+@media (min-width: 768px) {
+  .calendar__title {
+    font-size: var(--text-2xl);
+  }
+
+  .cal-picker__row {
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    gap: var(--space-3);
+  }
+
+  .calendar__sheet {
+    padding: var(--space-5);
+  }
+
+  .cal-grid {
+    border-spacing: 6px;
+  }
+
+  /* Cells shrink on shorter windows so that even a six-week month fits without scrolling. */
+  .cal-grid td,
+  .cal-day {
+    height: clamp(56px, calc((100vh - 505px) / 6), 76px);
+  }
+
+  .cal-day {
+    min-height: 56px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .calendar {
+    max-width: 1100px;
+  }
+
+  .calendar__work {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px; /* seven 44px weekday toggles */
+    grid-template-areas:
+      "sheet brush"
+      "sheet weekly"
+      "sheet announce"
+      "sheet copy";
+    grid-template-rows: auto auto auto 1fr;
+    align-items: start;
+    gap: var(--space-3) var(--space-5);
+  }
+
+  /* The side panel is tight for height; the button names itself. Still read by screen readers. */
+  .cal-copy__title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .calendar__sheet {
+    grid-area: sheet;
+  }
+
+  .cal-tools--brush {
+    grid-area: brush;
+  }
+
+  .cal-tools--weekly {
+    grid-area: weekly;
+  }
+
+  .cal-tools--announce {
+    grid-area: announce;
+  }
+
+  .cal-tools--copy {
+    grid-area: copy;
+  }
+
+  .cal-brushes {
+    flex-direction: column;
+  }
+}

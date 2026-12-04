@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
+import { useCalendarSession } from './calendar/useCalendarSession'
 import { AppHeader } from './components/AppHeader'
 import { FEATURES } from './features'
 import { BrandPreview } from './pages/BrandPreview'
+import { CalendarPage } from './pages/CalendarPage'
 import { HomePage } from './pages/HomePage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { StudioPage } from './pages/StudioPage'
@@ -23,6 +25,8 @@ function App() {
   const { theme, toggleTheme } = useTheme()
   const mainRef = useRef<HTMLElement>(null)
   const isFirstRender = useRef(true)
+  // Owned here so the calendar keeps its state while the user visits other pages (memory only).
+  const calendar = useCalendarSession()
 
   useEffect(() => {
     document.title = TITLES[route]
@@ -52,7 +56,7 @@ function App() {
       <main ref={mainRef} tabIndex={-1} className="app__main">
         {route === '/' && <HomePage />}
         {route === '/studio' && <StudioPage />}
-        {route === '/calendar' && <PlaceholderPage feature={FEATURES.calendar} />}
+        {route === '/calendar' && <CalendarPage session={calendar} />}
         {route === '/library' && <PlaceholderPage feature={FEATURES.library} />}
         {route === '/brand' && <BrandPreview theme={theme} />}
       </main>
