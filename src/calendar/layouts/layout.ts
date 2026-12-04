@@ -35,6 +35,12 @@ export type Layout = {
   decorations: (Rect & { slot: SlotName })[]
 }
 
+/** The outline width of date cells and legend swatches. */
+export const lineOf = (cell: Spec['cell']) => Math.max(1.5, cell.day / 18)
+
+/** Arranged date marks smaller than this may wrap to stay visible. */
+export const comfortableMark = (cell: Spec['cell']) => cell.day * 1.2
+
 export type LayoutInput = { format: FormatId; orientation: Orientation; month: YearMonth; announcement: string; measure: Measure }
 
 /** Date cells grow no taller than this multiple of their width. */

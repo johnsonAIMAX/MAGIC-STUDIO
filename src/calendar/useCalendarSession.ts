@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useHistory } from '../studio/history'
+import { useHistory, type SetOptions } from '../studio/history'
 import type { Weekday, YearMonth } from './dates'
 import type { FormatId, Orientation } from './layouts/formats.ts'
 import type { ThemeId } from './themes/theme.ts'
-import { changedMonth, copyPrevious, EMPTY_DOC, hasContent, monthKey, sameContent, setAnnouncement, setStatus, setTheme, toggleWeekly, type CalendarDoc, type Status } from './model'
+import type { DecorDoc } from './dateMarks/decor.ts'
+import { changedMonth, copyPrevious, editDecor, EMPTY_DOC, hasContent, monthKey, sameContent, setAnnouncement, setStatus, setTheme, toggleWeekly, type CalendarDoc, type Status } from './model'
 
 /*
  * Calendar state that must survive moving between pages. It is owned by the app shell and kept in
@@ -29,6 +30,31 @@ export function useCalendarSession() {
   )
   const chooseTheme = useCallback((ym: YearMonth, theme: ThemeId) => set((doc) => setTheme(doc, ym, theme)), [set])
   const copyFromPrevious = useCallback((ym: YearMonth) => set((doc) => copyPrevious(doc, ym)), [set])
+
+  /**
+   * One date mark change, as one undo step (or merged into the group given). Returns why it was
+   * refused, or null once it is applied. The change must be pure: ids it needs are made beforehand.
+   */
+  const present = history.present
+  const decorate = useCallback(
+    (change: (decor: DecorDoc) => DecorDoc, options?: SetOptions): string | null => {
+      try {
+        editDecor(present, change)
+      } catch (error) {
+        console.error(error)
+        return '無法套用這項變更，請檢查輸入的內容。'
+      }
+      set((doc) => {
+        try {
+          return editDecor(doc, change)
+        } catch {
+          return doc // the calendar moved on underneath; leave it as it is
+        }
+      }, options)
+      return null
+    },
+    [present, set],
+  )
 
   /** Undo or redo, and show the month where the change happens. */
   const travel = (direction: 'undo' | 'redo', onScreen: YearMonth) => {
@@ -60,11 +86,14 @@ export function useCalendarSession() {
     orientation,
     setOrientation,
     doc: history.present,
+    /** Every state undo or redo can still bring back, the present one included. */
+    snapshots: history.entries,
     canUndo: history.canUndo,
     canRedo: history.canRedo,
     undo: (onScreen: YearMonth) => travel('undo', onScreen),
     redo: (onScreen: YearMonth) => travel('redo', onScreen),
     mark,
+    decorate,
     toggleClosing,
     announce,
     chooseTheme,

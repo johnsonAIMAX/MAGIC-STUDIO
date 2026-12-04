@@ -9,11 +9,15 @@ import { FORMATS, formatOf, ORIENTATION_LABEL, ORIENTATIONS, type FormatId, type
 import { computeLayout } from './layouts/layout.ts'
 import { canvasMeasure } from './layouts/measure.ts'
 import { monthKey, monthOf, type CalendarDoc } from './model'
+import { posterLegibility } from './render/legibility.ts'
+import type { Pictures } from './render/pictures.ts'
 import { THEMES, themeOf, type ThemeId } from './themes/theme.ts'
 
 type Props = {
   month: YearMonth
   doc: CalendarDoc
+  /** The artwork date marks draw, and whether it is all there. */
+  art: { pictures: Pictures; loading: boolean; missing: number }
   format: FormatId
   orientation: Orientation
   onFormat: (f: FormatId) => void
@@ -35,13 +39,14 @@ function Choice<T extends string>({ name, label, options, value, onChange }: { n
 }
 
 /** The poster as it will be exported, in the chosen format and orientation. */
-export function PosterPreview({ month, doc, format, orientation, onFormat, onOrientation, onTheme }: Props) {
+export function PosterPreview({ month, doc, art, format, orientation, onFormat, onOrientation, onTheme }: Props) {
   const { announcement, design } = monthOf(doc, month)
   const measure = useMemo(() => canvasMeasure(themeOf(design.theme).font), [design.theme])
   const layout = useMemo(() => computeLayout({ format, orientation, month, announcement, measure }), [format, orientation, month, announcement, measure])
   const { label, files } = formatOf(format)
   const fitted = layout.announcement
   const frame = useRef<HTMLDivElement>(null)
+  const legible = useMemo(() => posterLegibility(layout, doc, art.pictures, measure), [layout, doc, art.pictures, measure])
 
   const { width, height } = layout
   const isA4 = format === 'a4'
@@ -94,16 +99,28 @@ export function PosterPreview({ month, doc, format, orientation, onFormat, onOri
         ) : fitted?.small ? (
           <p className="cal-preview__warning">公告文字較多，這個版面已縮小到建議字級以下，手機上可能不易閱讀。</p>
         ) : null}
+        {art.missing > 0 && <p className="cal-preview__warning">有日期標記的素材找不到，預覽與匯出的檔案不會包含該圖案。</p>}
+        {legible.hidden.length > 0 && (
+          <p className="cal-preview__warning">
+            {month.month} 月 {legible.hidden.join('、')} 日有標記文字被蓋住或超出日期格。請在「裝飾日期」中調整後再匯出。
+          </p>
+        )}
+        {legible.tiny.length > 0 && (
+          <p className="cal-preview__warning">
+            {month.month} 月 {legible.tiny.join('、')} 日的標記文字在這個版面上很小，可能看不清楚。可縮短或換行、減少當天標記，或改用其他排列。
+          </p>
+        )}
         {format === 'ig-story' && orientation === 'landscape' && <p className="cal-tools__hint">限時動態是直式畫面，橫式圖片發布時上下通常會留白。</p>}
       </div>
       <div ref={frame} className="cal-preview__frame" style={{ maxWidth: `calc(75vh * ${layout.width / layout.height})` }}>
-        <CalendarPoster layout={layout} doc={doc} design={design} label={`${month.year} 年 ${month.month} 月月曆預覽，${themeOf(design.theme).name}主題，${label}${ORIENTATION_LABEL[orientation]}`} />
+        <CalendarPoster layout={layout} doc={doc} design={design} pictures={art.pictures} measure={measure} label={`${month.year} 年 ${month.month} 月月曆預覽，${themeOf(design.theme).name}主題，${label}${ORIENTATION_LABEL[orientation]}`} />
       </div>
       <ExportPanel
         poster={() => frame.current?.querySelector<SVGSVGElement>(':scope > svg') ?? null}
         outputs={outputs}
-        blocked={fitted?.cut ? '公告過長，這個版面無法完整顯示。請先精簡公告，再匯出檔案。' : null}
-        version={[doc, monthKey(month), format, orientation]}
+        blocked={fitted?.cut ? '公告過長，這個版面無法完整顯示。請先精簡公告，再匯出檔案。' : art.loading ? '正在載入日期標記的素材，完成後即可匯出。' : null}
+        // `pictures` is renewed whenever artwork arrives, so older files are withdrawn then too.
+        version={[doc, art.pictures, monthKey(month), format, orientation]}
       />
     </section>
   )

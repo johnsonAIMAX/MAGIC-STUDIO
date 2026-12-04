@@ -265,3 +265,24 @@ export const HandIcon = (p: IconProps) => (
     <path d="M8 12V6a1.500 1.500 0 0 1 3 0v5m0-1V4.500a1.500 1.500 0 0 1 3 0V10m0-3.500a1.500 1.500 0 0 1 3 0V12m0-2a1.500 1.500 0 0 1 3 0v4c0 4-2.500 6.500-6 6.500-3 0-4.500-1.500-6.500-4.500L4 13.500a1.500 1.500 0 0 1 2.500-1.500L8 14" />
   </Icon>
 )
+
+export const SearchIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.4-4.4" />
+  </Icon>
+)
+
+export const HeartIcon = ({ filled = false, ...p }: IconProps & { filled?: boolean }) => (
+  <Icon {...p}>
+    <path d="M12 19.5C6 15.8 3.5 12.8 3.5 9.4 3.5 7 5.3 5.2 7.6 5.2c1.8 0 3.3 1 4.4 2.7 1.1-1.7 2.6-2.7 4.4-2.7 2.3 0 4.1 1.8 4.1 4.2 0 3.4-2.5 6.4-8.5 10.1z" fill={filled ? 'currentColor' : 'none'} />
+  </Icon>
+)
+
+export const UploadIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 15.5V4.5M7.5 9 12 4.5 16.5 9" />
+    <path d="M4.5 15v2.5a2.5 2.5 0 0 0 2.5 2.5h10a2.5 2.5 0 0 0 2.5-2.5V15" />
+  </Icon>
+)
+

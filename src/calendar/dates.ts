@@ -115,5 +115,33 @@ export function currentMonth(now: Date = new Date()): YearMonth {
   return { year, month }
 }
 
+/** "YYYY-MM": how months are keyed in calendar data and file names. */
+export const monthKey = ({ year, month }: YearMonth) => `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`
+
+export function parseMonthKey(key: string): YearMonth {
+  const [year, month] = key.split('-').map(Number)
+  return { year, month }
+}
+
+/** The date before; throws before the first supported day. */
+export function previousDay(date: CalendarDate): CalendarDate {
+  weekdayOf(date)
+  if (date.day > 1) return { year: date.year, month: date.month, day: date.day - 1 }
+  const month = previousMonth(date)
+  return { ...month, day: daysInMonth(month.year, month.month) }
+}
+
+/** "YYYY-MM-DD", the form a date field uses. */
+export const isoDate = (date: CalendarDate) => `${monthKey(date)}-${String(date.day).padStart(2, '0')}`
+
+/** Reads a date field's value by its digits (never through Date); null unless it names a real date. */
+export function parseIsoDate(text: string): CalendarDate | null {
+  const found = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+  if (!found) return null
+  const [year, month, day] = found.slice(1).map(Number)
+  const real = year >= MIN_YEAR && month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month)
+  return real ? { year, month, day } : null
+}
+
 export const isSameMonth = (a: YearMonth, b: YearMonth) => a.year === b.year && a.month === b.month
 export const isSameDate = (a: CalendarDate, b: CalendarDate) => isSameMonth(a, b) && a.day === b.day

@@ -5,7 +5,8 @@ const STATUSES: Status[] = ['full', 'closed', 'open']
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
 
 type BrushProps = {
-  brush: Status
+  /** null while tapping a day does something else, so that choosing any status is a change. */
+  brush: Status | null
   onBrush: (s: Status) => void
   rangeMode: boolean
   onRangeMode: (on: boolean) => void

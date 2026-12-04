@@ -75,6 +75,9 @@ function reducer<T>(s: State<T>, a: Action<T>): State<T> {
   }
 }
 
+/** The rules behind useHistory, exported so they can be tested without a screen. */
+export { reducer as historyReducer }
+
 /** Structural equality for small JSON-like snapshots. */
 export const sameJSON = <T,>(a: T, b: T) => a === b || JSON.stringify(a) === JSON.stringify(b)
 

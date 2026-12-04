@@ -5,7 +5,7 @@ import { FEATURES } from './features'
 import { BrandPreview } from './pages/BrandPreview'
 import { CalendarPage } from './pages/CalendarPage'
 import { HomePage } from './pages/HomePage'
-import { PlaceholderPage } from './pages/PlaceholderPage'
+import { LibraryPage } from './pages/LibraryPage'
 import { StudioPage } from './pages/StudioPage'
 import { useRoute, type RoutePath } from './router'
 import { useTheme } from './theme'
@@ -57,7 +57,7 @@ function App() {
         {route === '/' && <HomePage />}
         {route === '/studio' && <StudioPage />}
         {route === '/calendar' && <CalendarPage session={calendar} />}
-        {route === '/library' && <PlaceholderPage feature={FEATURES.library} />}
+        {route === '/library' && <LibraryPage session={calendar} />}
         {route === '/brand' && <BrandPreview theme={theme} />}
       </main>
     </div>

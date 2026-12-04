@@ -1,8 +1,11 @@
 import { useId } from 'react'
 import { FRAME_ART, SLOT_ART } from './artwork/registry.ts'
 import type { Shape } from './artwork/shapes.ts'
-import type { Layout, Rect } from './layouts/layout.ts'
-import { STATUS_LABEL, statusOf, type CalendarDoc, type Status } from './model'
+import { lineOf, type Layout } from './layouts/layout.ts'
+import type { Measure } from './layouts/text.ts'
+import { STATUS_LABEL, type CalendarDoc } from './model'
+import { PosterDay, StatusBox, Stripes } from './PosterDay'
+import type { Pictures } from './render/pictures.ts'
 import { artworkOf, themeOf, type Design } from './themes/theme.ts'
 
 const WEEKDAYS = ['一', '二', '三', '四', '五', '六', '日']
@@ -14,38 +17,23 @@ type Props = {
   design: Design
   /** Accessible name of the picture. */
   label: string
+  /** What date marks draw, and how their labels are measured. */
+  pictures: Pictures
+  measure: Measure
 }
 
 /**
  * The poster as one self-contained SVG: every colour and font is an attribute, with no CSS, so the
  * same markup can later be turned into an image file.
  */
-export function CalendarPoster({ layout, doc, design, label }: Props) {
+export function CalendarPoster({ layout, doc, design, label, pictures, measure }: Props) {
   const theme = themeOf(design.theme)
   const artwork = artworkOf(design)
-  const stripes = `stripes-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '')
   const { width, height, heading, weekdays, cells, cell, legend, announcement } = layout
-  const stripe = cell.day * 0.36
   const middle = { textAnchor: 'middle', dominantBaseline: 'central' } as const
+  const line = lineOf(cell)
   const headingAnchor = heading.align === 'center' ? 'middle' : 'start'
-
-  const box = (r: Rect, status: Status, radius: number, line: number) => {
-    const paint = status === 'full' ? theme.full : status === 'closed' ? theme.closed : theme.cell
-    return (
-      <rect
-        x={r.x}
-        y={r.y}
-        width={r.w}
-        height={r.h}
-        rx={radius}
-        fill={status === 'closed' ? `url(#${stripes})` : paint.fill}
-        stroke={paint.stroke}
-        strokeWidth={line}
-        strokeDasharray={status === 'closed' ? `${line * 4} ${line * 3}` : undefined}
-      />
-    )
-  }
-  const line = Math.max(1.5, cell.day / 18)
 
   const paths = (shapes: Shape[]) =>
     shapes.map((s, i) => (
@@ -64,10 +52,7 @@ export function CalendarPoster({ layout, doc, design, label }: Props) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" aria-label={label} fontFamily={theme.font}>
       <defs>
-        <pattern id={stripes} width={stripe} height={stripe} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width={stripe} height={stripe} fill={theme.closed.fill} />
-          <rect width={stripe * 0.3} height={stripe} fill={theme.closed.stripe} />
-        </pattern>
+        <Stripes id={id} metrics={cell} theme={theme} />
       </defs>
       <rect width={width} height={height} fill={theme.background} />
 
@@ -96,32 +81,15 @@ export function CalendarPoster({ layout, doc, design, label }: Props) {
         </text>
       ))}
 
-      {cells.map((c) => {
-        // Days of the neighbouring months are left blank.
-        if (!c.date.inMonth) return null
-        const status = statusOf(doc, c.date)
-        const x = c.x + c.w / 2
-        // Number and status are centred together, so open and marked days line up.
-        const block = cell.day * 1.15 + cell.status * 1.25
-        const top = c.y + (c.h - block) / 2
-        return (
-          <g key={c.date.day} data-day={c.date.day} data-status={status}>
-            {box(c, status, cell.radius, line)}
-            <text {...middle} x={x} y={top + cell.day * 0.575} fontSize={cell.day} fontWeight={600} fill={theme.text}>
-              {c.date.day}
-            </text>
-            {status !== 'open' && (
-              <text {...middle} x={x} y={top + cell.day * 1.15 + cell.status * 0.625} fontSize={cell.status} fontWeight={600} fill={theme.text}>
-                {STATUS_LABEL[status]}
-              </text>
-            )}
-          </g>
-        )
-      })}
+      {cells.map(
+        (c) =>
+          // Days of the neighbouring months are left blank.
+          c.date.inMonth && <PosterDay key={c.date.day} id={id} cell={c} metrics={cell} doc={doc} theme={theme} pictures={pictures} measure={measure} />,
+      )}
 
       {legend.items.map((item) => (
         <g key={item.status}>
-          {box(item.swatch, item.status, item.swatch.w * 0.25, line)}
+          <StatusBox id={id} rect={item.swatch} status={item.status} radius={item.swatch.w * 0.25} line={line} theme={theme} />
           <text data-part="legend" x={item.labelX} y={legend.rect.y + legend.rect.h / 2} dominantBaseline="central" fontSize={legend.size} fontWeight={500} fill={theme.text}>
             {STATUS_LABEL[item.status]}
           </text>

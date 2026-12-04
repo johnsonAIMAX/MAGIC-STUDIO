@@ -1,0 +1,441 @@
+/* Date decorations: the marks in the month grid, the date editor and the rule screens. */
+
+/* ---- Marks in the month grid ---- */
+.cal-day[data-marked] {
+  position: relative;
+  justify-content: space-between;
+  padding: 1px 2px;
+}
+
+/* These sizes match GRID_TEXT in render/GridMarks.tsx: marks get the room between the two. */
+.cal-day[data-marked] .cal-grid__day {
+  align-self: flex-start;
+  font-size: 13px;
+  line-height: 15px;
+}
+
+.cal-day[data-marked] .cal-day__note {
+  min-height: 15px;
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.cal-day__marks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Backings for custom-coloured text show only in the app theme that needs them. */
+.cal-day__marks [data-plate] {
+  display: none;
+}
+
+[data-theme="light"] .cal-day__marks [data-plate="light"],
+[data-theme="dark"] .cal-day__marks [data-plate="dark"] {
+  display: inline;
+}
+
+/* Narrow screens: taller rows give several marks room without widening the page. */
+@media (max-width: 767px) {
+  .cal-grid[data-crowded] td,
+  .cal-grid[data-crowded] .cal-day {
+    height: 80px;
+  }
+}
+
+.cal-day[data-selected] {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 1px;
+}
+
+.cal-decor__mode {
+  flex: 2;
+}
+
+.cal-brushes .cal-chip {
+  min-height: 44px;
+}
+
+/* ---- Editor ---- */
+.dm-editor,
+.dm-form,
+.dm-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.dm-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dm-head__space {
+  flex: 1;
+}
+
+/* Too narrow for one row: undo and redo move under the date. */
+@media (max-width: 359px) {
+  .dm-head {
+    flex-wrap: wrap;
+  }
+
+  .dm-head__space {
+    flex-basis: 100%;
+  }
+}
+
+.dm-title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.dm-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.dm-preview {
+  display: block;
+  height: min(180px, 26vh);
+  max-width: 100%;
+}
+
+.dm-contrast {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.dm-message:empty {
+  display: none;
+}
+
+.dm-message,
+.dm-warn {
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-normal);
+}
+
+.dm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dm-back {
+  align-self: flex-start;
+}
+
+.dm-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+.dm-group legend {
+  padding: 0 var(--space-1);
+  font-weight: var(--weight-semibold);
+}
+
+.dm-text {
+  min-height: 60px;
+}
+
+.dm-segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.dm-segmented .cal-chip {
+  flex: 1 0 auto;
+}
+
+.dm-slider {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.dm-slider__label {
+  grid-column: 1 / 3;
+}
+
+.dm-slider__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dm-slider input {
+  width: 100%;
+  height: 44px;
+  accent-color: var(--color-accent);
+}
+
+.dm-step {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-base);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.dm-step:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dm-spots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.dm-color {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.dm-color__pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dm-color__pick input {
+  width: 56px;
+  height: 44px;
+  padding: 2px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-elevated);
+}
+
+.dm-color__reset {
+  flex: 0 0 auto;
+}
+
+.dm-more summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.dm-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  font-size: var(--text-sm);
+}
+
+.dm-check input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--color-accent);
+}
+
+.dm-select {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.dm-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.dm-days .cal-chip {
+  min-width: 0;
+  padding: 0;
+}
+
+/* ---- Lists ---- */
+.dm-list,
+.dm-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dm-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.dm-item[data-hidden] {
+  border-style: dashed;
+}
+
+.dm-item__art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  /* The checkerboard is light in both themes, so its 字 stays dark. */
+  color: #55434d;
+}
+
+.dm-item__art .lib-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.dm-item__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dm-item__name {
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+
+.dm-item__actions,
+.dm-item__confirm {
+  flex-basis: 100%;
+}
+
+.dm-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dm-item__actions .cal-chip {
+  flex: 1 0 auto;
+  min-width: 48px;
+}
+
+.dm-item__actions .cal-chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dm-rules li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.dm-rules .cal-chip {
+  flex: 0 0 auto;
+}
+
+.dm-rules--stacked li {
+  flex-wrap: wrap;
+}
+
+/* ---- Dialogs: full screen on phones ---- */
+.dm-dialog .dm-close {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .lib-dialog.dm-dialog,
+  .lib-dialog.dm-picker {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    max-height: 100%;
+    margin: 0;
+    border-radius: 0;
+  }
+}
+
+.lib-dialog.dm-picker {
+  max-width: min(900px, 100%);
+}
+
+/* ---- Desktop: the editor takes the tools' column, beside the calendar ---- */
+@media (min-width: 1024px) {
+  .calendar__work {
+    grid-template-areas:
+      "sheet brush"
+      "sheet weekly"
+      "sheet decor"
+      "sheet announce"
+      "sheet copy";
+    grid-template-rows: auto auto auto auto 1fr;
+  }
+
+  .cal-tools--decor {
+    grid-area: decor;
+  }
+
+  .cal-tools--decor .cal-brushes {
+    flex-direction: row;
+  }
+
+  .calendar__work[data-editing] {
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-areas: "sheet panel";
+    grid-template-rows: auto;
+  }
+
+  .calendar__work[data-editing] > .cal-tools {
+    display: none;
+  }
+
+  .calendar__work[data-editing] > .calendar__sheet {
+    position: sticky;
+    top: 80px;
+  }
+
+  .dm-panel {
+    position: sticky;
+    top: 80px;
+    align-self: start;
+    grid-area: panel;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+    padding: var(--space-3);
+  }
+}

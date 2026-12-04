@@ -5,20 +5,27 @@ import { CopyPreviousMonth } from '../calendar/CopyPreviousMonth'
 import { BrushTools, WeeklyTools } from '../calendar/MarkingTools'
 import { countStatuses, dayRange, monthKey, monthOf, STATUS_LABEL, type Status } from '../calendar/model'
 import { MonthGridView } from '../calendar/MonthGridView'
+import { DateEditor } from '../calendar/marks/DateEditor'
+import { RulesDialog } from '../calendar/marks/RulesDialog'
+import { useMediaQuery } from '../calendar/marks/useMediaQuery.ts'
 import { MonthPicker } from '../calendar/MonthPicker'
 import { visibleMonth } from '../calendar/picker'
 import { PosterPreview } from '../calendar/PosterPreview'
+import { useMarkPictures } from '../calendar/render/useMarkPictures.ts'
 import type { CalendarSession } from '../calendar/useCalendarSession'
 import { useToday } from '../calendar/useToday'
 import { FEATURES } from '../features'
+import { Modal } from '../library/ui/parts'
+import { useAssetLibrary } from '../library/useAssetLibrary'
 import { href } from '../router'
 import './CalendarPage.css'
+import '../calendar/marks/DateMarks.css'
 
 /** Text fields keep the browser's own undo. */
 function isTypingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
   if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true
-  return target instanceof HTMLInputElement && !['radio', 'checkbox', 'button'].includes(target.type)
+  return target instanceof HTMLInputElement && !['radio', 'checkbox', 'button', 'range', 'color'].includes(target.type)
 }
 
 export function CalendarPage({ session }: { session: CalendarSession }) {
@@ -33,7 +40,22 @@ export function CalendarPage({ session }: { session: CalendarSession }) {
   const [anchor, setAnchor] = useState<{ key: string; day: number } | null>(null)
   const rangeStart = start?.key === key ? start.day : null
 
+  // Date decorations: a separate mode, so that tapping a day never marks a status by surprise.
+  const library = useAssetLibrary(session.doc)
+  const art = useMarkPictures(session.doc, library)
+  const wide = useMediaQuery('(min-width: 1024px)')
+  const [decorating, setDecorating] = useState(false)
+  const [editing, setEditing] = useState<{ key: string; day: number } | null>(null)
+  const [rulesOpen, setRulesOpen] = useState(false)
+  const editingDay = decorating && editing?.key === key ? editing.day : null
+  const decorate = (on: boolean) => {
+    setDecorating(on)
+    setEditing(null)
+    setStart(null)
+  }
+
   const pick = (day: number, extend: boolean) => {
+    if (decorating) return setEditing({ key, day })
     if (extend && anchor?.key === key) {
       // Shift + click / Enter: from the last day to this one.
       session.mark(month, dayRange(anchor.day, day), brush)
@@ -48,7 +70,9 @@ export function CalendarPage({ session }: { session: CalendarSession }) {
     setAnchor({ key, day })
   }
 
-  const hint = rangeMode
+  const hint = decorating
+    ? '目前是日期裝飾模式，點日期不會改變狀態。選一個狀態即回到標記模式。'
+    : rangeMode
     ? rangeStart === null
       ? '點選範圍的第一天。'
       : `已選 ${month.month} 月 ${rangeStart} 日，再點最後一天即標記為${STATUS_LABEL[brush]}。`
@@ -70,6 +94,19 @@ export function CalendarPage({ session }: { session: CalendarSession }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   })
+
+  const editor = editingDay !== null && (
+    <DateEditor
+      key={`${key}-${editingDay}`}
+      session={session}
+      library={library}
+      pictures={art.pictures}
+      date={{ ...month, day: editingDay }}
+      onDate={(day) => setEditing({ key, day })}
+      onManageRules={() => setRulesOpen(true)}
+      onClose={() => setEditing(null)}
+    />
+  )
 
   return (
     <div className="calendar">
@@ -120,17 +157,39 @@ export function CalendarPage({ session }: { session: CalendarSession }) {
         onFollowToday={() => session.setChosenMonth(null)}
       />
 
-      <div className="calendar__work">
+      <div className="calendar__work" data-editing={(wide && editingDay !== null) || undefined}>
         <BrushTools
-          brush={brush}
-          onBrush={setBrush}
+          brush={decorating ? null : brush}
+          onBrush={(next) => {
+            setBrush(next)
+            decorate(false)
+          }}
           rangeMode={rangeMode}
           onRangeMode={(on) => {
             setRangeMode(on)
-            setStart(null)
+            decorate(false)
           }}
           hint={hint}
         />
+
+        <section className="cal-tools cal-tools--decor" aria-labelledby="cal-decor-title">
+          <h2 id="cal-decor-title" className="t-label">
+            日期裝飾
+          </h2>
+          <div className="cal-brushes">
+            <button type="button" className="cal-chip cal-decor__mode" aria-pressed={decorating} onClick={() => decorate(!decorating)}>
+              {decorating ? '結束裝飾模式' : '裝飾日期'}
+            </button>
+            <button type="button" className="cal-chip" aria-haspopup="dialog" onClick={() => setRulesOpen(true)}>
+              重複規則
+            </button>
+          </div>
+          {decorating && (
+            <p className="cal-tools__hint" role="status">
+              點一個日期，編輯它的圖案與文字。裝飾不會改變營業狀態。
+            </p>
+          )}
+        </section>
 
         <section className="calendar__sheet surface-elevated">
           <h2 id="cal-month-title" className="calendar__month" aria-live="polite">
@@ -142,11 +201,20 @@ export function CalendarPage({ session }: { session: CalendarSession }) {
             month={month}
             today={today}
             doc={session.doc}
-            rangeStart={rangeStart}
+            pictures={art.pictures}
+            decorating={decorating}
+            selected={editingDay}
+            rangeStart={decorating ? null : rangeStart}
             onPick={pick}
             onCancelRange={() => setStart(null)}
           />
         </section>
+
+        {wide && editor && (
+          <aside className="dm-panel surface-elevated" aria-label="日期裝飾">
+            {editor}
+          </aside>
+        )}
 
         <WeeklyTools
           closed={monthOf(session.doc, month).weeklyClosed}
@@ -174,6 +242,7 @@ export function CalendarPage({ session }: { session: CalendarSession }) {
       <PosterPreview
         month={month}
         doc={session.doc}
+        art={art}
         format={session.format}
         orientation={session.orientation}
         onFormat={session.setFormat}
@@ -182,6 +251,13 @@ export function CalendarPage({ session }: { session: CalendarSession }) {
       />
 
       <p className="calendar__note">月曆資料只保留在目前開啟的頁面中，不會儲存；重新整理或關閉分頁後會清除。</p>
+
+      {!wide && editor && (
+        <Modal label="日期裝飾" className="dm-dialog dm-dialog--day" onClose={() => setEditing(null)}>
+          {editor}
+        </Modal>
+      )}
+      {rulesOpen && <RulesDialog session={session} library={library} date={{ ...month, day: editingDay ?? 1 }} onClose={() => setRulesOpen(false)} />}
     </div>
   )
 }

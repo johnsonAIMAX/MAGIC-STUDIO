@@ -1,13 +1,17 @@
 /*
- * Calendar contents: day statuses, weekly closing days, announcement and design, per month. Pure and immutable, so every
- * change can be a history snapshot. Functions return the SAME object when nothing would change.
+ * Calendar contents: day statuses, weekly closing days, announcement and design, per month, plus the
+ * decorative date marks (./dateMarks/). Pure and immutable, so every change can be a history snapshot.
+ * Functions return the SAME object when nothing would change.
+ *
+ * Business status and decoration are separate data: neither ever changes the other.
  *
  * A day's status, in order of priority:
  *   1. its own mark;
  *   2. 公休 if its weekday is one of that month's weekly closing days;
  *   3. 營業 (the default).
  */
-import { daysInMonth, MIN_YEAR, previousMonth, weekdayOf, type CalendarDate, type Weekday, type YearMonth } from './dates.ts'
+import { daysInMonth, MIN_YEAR, monthKey, parseMonthKey, previousMonth, weekdayOf, type CalendarDate, type Weekday, type YearMonth } from './dates.ts'
+import { changedDecorMonth, decorationOn, EMPTY_DECOR, isEmptyDecor, sameDecor, type DateDecoration, type DecorDoc } from './dateMarks/decor.ts'
 import { DEFAULT_THEME, type Design, type ThemeId } from './themes/theme.ts'
 
 export type Status = 'open' | 'full' | 'closed'
@@ -27,18 +31,17 @@ export type MonthDoc = {
 /** The longest announcement the poster layouts are designed for. Longer text is kept and warned about. */
 export const ANNOUNCEMENT_LIMIT = 80
 
-/** Every edited month, keyed "YYYY-MM". */
-export type CalendarDoc = { months: Record<string, MonthDoc> }
+export type CalendarDoc = {
+  /** Every edited month, keyed "YYYY-MM". */
+  months: Record<string, MonthDoc>
+  /** Decorative date marks; absent while there are none. Read with decorOf, change with editDecor. */
+  decor?: DecorDoc
+}
+
+export { monthKey, parseMonthKey }
 
 export const EMPTY_DOC: CalendarDoc = { months: {} }
 const EMPTY_MONTH: MonthDoc = { marks: {}, weeklyClosed: [], announcement: '', design: { theme: DEFAULT_THEME, artwork: {} } }
-
-export const monthKey = ({ year, month }: YearMonth) => `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`
-
-export function parseMonthKey(key: string): YearMonth {
-  const [year, month] = key.split('-').map(Number)
-  return { year, month }
-}
 
 export const monthOf = (doc: CalendarDoc, ym: YearMonth): MonthDoc => doc.months[monthKey(ym)] ?? EMPTY_MONTH
 
@@ -49,7 +52,7 @@ export function statusOf(doc: CalendarDoc, date: CalendarDate): Status {
   return m.marks[date.day] ?? baseStatus(m, date)
 }
 
-const withMonth = (doc: CalendarDoc, ym: YearMonth, month: MonthDoc): CalendarDoc => ({ months: { ...doc.months, [monthKey(ym)]: month } })
+const withMonth = (doc: CalendarDoc, ym: YearMonth, month: MonthDoc): CalendarDoc => ({ ...doc, months: { ...doc.months, [monthKey(ym)]: month } })
 
 /** Gives the listed days a status. Days that already show it are left alone. */
 export function setStatus(doc: CalendarDoc, ym: YearMonth, days: number[], status: Status): CalendarDoc {
@@ -139,11 +142,29 @@ export function countStatuses(doc: CalendarDoc, ym: YearMonth): Record<Status, n
   return counts
 }
 
+export const decorOf = (doc: CalendarDoc): DecorDoc => doc.decor ?? EMPTY_DECOR
+
+/**
+ * Applies a change from ./dateMarks/decor.ts, e.g. editDecor(doc, (d) => addRule(d, rule)). Months and
+ * their business statuses are not touched.
+ */
+export function editDecor(doc: CalendarDoc, change: (decor: DecorDoc) => DecorDoc): CalendarDoc {
+  const before = decorOf(doc)
+  const after = change(before)
+  if (after === before) return doc
+  if (!isEmptyDecor(after)) return { ...doc, decor: after }
+  const { decor: _decor, ...rest } = doc
+  return rest
+}
+
+/** The decorative marks a date shows and how they are arranged. */
+export const decorationFor = (doc: CalendarDoc, date: CalendarDate): DateDecoration => decorationOn(decorOf(doc), date)
+
 export const hasContent = (doc: CalendarDoc) =>
+  !isEmptyDecor(decorOf(doc)) ||
   Object.values(doc.months).some((m) => Object.keys(m.marks).length > 0 || JSON.stringify(settingsOf(m)) !== JSON.stringify(settingsOf(EMPTY_MONTH)))
 
-/** The month that differs between two snapshots (used to show where an undo or redo happened). */
-export function changedMonth(a: CalendarDoc, b: CalendarDoc): YearMonth | null {
+function changedMonthContent(a: CalendarDoc, b: CalendarDoc): YearMonth | null {
   const keys = new Set([...Object.keys(a.months), ...Object.keys(b.months)])
   for (const key of keys) {
     if (JSON.stringify(a.months[key] ?? EMPTY_MONTH) !== JSON.stringify(b.months[key] ?? EMPTY_MONTH)) return parseMonthKey(key)
@@ -151,5 +172,11 @@ export function changedMonth(a: CalendarDoc, b: CalendarDoc): YearMonth | null {
   return null
 }
 
-/** True when no month reads differently, so that typing and then erasing leaves no undo step. */
-export const sameContent = (a: CalendarDoc, b: CalendarDoc) => a === b || changedMonth(a, b) === null
+/**
+ * The month that differs between two snapshots (used to show where an undo or redo happened). Null
+ * when nothing differs, or when a decoration change reaches more than one month.
+ */
+export const changedMonth = (a: CalendarDoc, b: CalendarDoc): YearMonth | null => changedMonthContent(a, b) ?? changedDecorMonth(decorOf(a), decorOf(b))
+
+/** True when nothing reads differently, so that typing and then erasing leaves no undo step. */
+export const sameContent = (a: CalendarDoc, b: CalendarDoc) => a === b || (changedMonthContent(a, b) === null && sameDecor(decorOf(a), decorOf(b)))
